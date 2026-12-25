@@ -1,6 +1,6 @@
 /*
   planner.js: how the little robot finds its way. Used by the robot that follows the
-  cursor (motion.js) and by the demo on the Little Robot page (demo.js).
+  cursor (motion.js) and by the demo on the Gerald page (demo.js).
 
   boxes = obstacles, as [left, top, right, bottom]. Everything is in pixels.
 */

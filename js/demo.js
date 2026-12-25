@@ -1,4 +1,4 @@
-/* demo.js: the map on the Little Robot page. The planning and driving are in planner.js. */
+/* demo.js: the map on the Gerald page. The planning and driving are in planner.js. */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -65,7 +65,7 @@
     order = []; planned = []; shown = 0;
     refused = Planner.isBlocked(grid, target.x, target.y);
     if (refused) {
-      say("Too close to a block, so the robot stays where it is.");
+      say("Too close to a block, so Gerald stays put.");
       draw();
       return;
     }
@@ -73,7 +73,7 @@
     refused = !robot.path;
     planned = refused ? [] : robot.path.slice();
     const searched = `Searched ${order.length.toLocaleString("en")} squares and found `;
-    say(searched + (refused ? "no way there, so the robot stays where it is." : `a route ${planned.length} squares long.`));
+    say(searched + (refused ? "no way there, so Gerald stays put." : `a route ${planned.length} squares long.`));
     if (reducedMotion.matches) {                            // no animation: show the result
       shown = order.length;
       for (let n = 0; n < 5000 && robot.step(boxes(), target); n++) if (robot.stale) plan();
@@ -161,7 +161,7 @@
   });
   $("new-layout").addEventListener("click", () => {
     layout();
-    $("plan-text").textContent = "New layout. Send the robot somewhere.";
+    $("plan-text").textContent = "New layout. Send Gerald somewhere.";
     draw();
   });
   new ResizeObserver(size).observe(canvas);

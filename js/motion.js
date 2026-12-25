@@ -13,7 +13,7 @@
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-  // ---------- header: name made of particles, plus a robot that follows the pointer ----------
+  // ---------- header: page title made of particles ----------
   function header() {
     const hero = document.querySelector(".hero");
     const title = hero.querySelector("h1");
@@ -23,7 +23,6 @@
     const INK = color("ink"), BLUE = color("accent"), ACCENTS = [BLUE, color("guess"), color("solo"), INK];
     let width = 0, height = 0, dot = 3, particles = [], pointer = null;
     let frame = 0, last = 0, visible = true;
-    const robot = { x: -40, y: 0, t: 0, speed: 0, target: null, trail: [] };
 
     // sample the real heading, so the particles sit exactly on the text
     function build(scatter) {
@@ -87,44 +86,11 @@
         if (Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.hx - p.x) + Math.abs(p.hy - p.y) > 0.08) moving = true;
         else { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; }
       }
-      const r = robot;
-      if (r.target) {
-        const dx = r.target.x - r.x, dy = r.target.y - r.y, d = Math.hypot(dx, dy);
-        let turn = Math.atan2(dy, dx) - r.t;
-        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-        const goal = d > r.target.stop ? clamp(d * 0.03, 0.8, 4.5) * Math.max(0.12, Math.cos(turn)) : 0;
-        r.speed += (goal - r.speed) * 0.12;
-        if (d > r.target.stop) r.t += clamp(turn * 0.12, -0.09, 0.09);
-        r.x += Math.cos(r.t) * r.speed; r.y += Math.sin(r.t) * r.speed;
-        const tail = r.trail[r.trail.length - 1];
-        if (!tail || Math.hypot(tail[0] - r.x, tail[1] - r.y) > 12) {
-          r.trail.push([r.x, r.y]);
-          if (r.trail.length > 45) r.trail.shift();
-        }
-        if (d > r.target.stop || r.speed > 0.05) moving = true;
-      }
       return moving;
     }
 
     function draw() {
       g.clearRect(0, 0, width, height);
-      // odometry trail
-      g.fillStyle = BLUE;
-      robot.trail.forEach(([x, y], n) => {
-        g.globalAlpha = 0.45 * (n + 1) / robot.trail.length;
-        g.fillRect(x - 2, y - 2, 4, 4);
-      });
-      g.globalAlpha = 0.6;
-      g.save();
-      g.translate(robot.x, robot.y); g.rotate(robot.t);
-      g.fillStyle = color("muted");
-      [[-15, -17], [3, -17], [-15, 12], [3, 12]].forEach(([x, y]) => g.fillRect(x, y, 12, 5));
-      g.fillStyle = color("card"); g.strokeStyle = INK; g.lineWidth = 2;
-      g.fillRect(-17, -12, 34, 24); g.strokeRect(-17, -12, 34, 24);
-      g.strokeStyle = BLUE; g.lineWidth = 3;
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(26, 0); g.stroke();
-      g.restore();
-      g.globalAlpha = 1;
       const size = dot - 0.4;
       let current = "";
       for (const p of particles) {
@@ -154,14 +120,11 @@
     hero.addEventListener("pointermove", (e) => {
       if (e.pointerType !== "mouse") return;
       pointer = local(e);
-      robot.target = { ...pointer, stop: 70 };
       wake();
     });
     hero.addEventListener("pointerleave", () => { pointer = null; wake(); });
     hero.addEventListener("click", (e) => {
       if (e.target.closest("a")) return;
-      const at = local(e);
-      robot.target = { ...at, stop: 70 };
       if (e.target === title) burst(0, 13);
       wake();
     });
@@ -169,8 +132,6 @@
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); }).observe(hero);
 
     build(true);
-    robot.y = height - 30;
-    robot.target = { x: width * (width > 900 ? 0.72 : 0.8), y: height - 34, stop: 12 };
     root.classList.add("particles");
     draw();
     wake();
@@ -180,10 +141,118 @@
       if (w === known && Math.abs(hero.clientHeight - height) < 1) return;
       known = w;
       build(false);
-      robot.x = Math.min(robot.x, width - 40); robot.y = Math.min(robot.y, height - 30);
-      robot.trail = []; robot.target = null;
       draw(); wake();
     }).observe(hero);
+  }
+
+  // ---------- a small robot follows the pointer anywhere on the page ----------
+  function follower() {
+    const canvas = document.createElement("canvas");
+    canvas.className = "follower";
+    canvas.setAttribute("aria-hidden", "true");
+    document.body.append(canvas);
+    const g = canvas.getContext("2d");
+    const css = getComputedStyle(root), color = (name) => css.getPropertyValue("--" + name).trim();
+    const INK = color("ink"), BLUE = color("accent"), CARD = color("card"), MUTED = color("muted");
+    const STOP = 60;                       // parks this far from the pointer, so it never covers it
+    let width = 0, height = 0, frame = 0, last = 0, lastScroll = scrollY;
+    const r = { x: -40, y: 0, t: 0, speed: 0 };
+    let target = null, trail = [];         // screen positions
+
+    function size() {
+      const ratio = window.devicePixelRatio || 1;
+      width = root.clientWidth; height = innerHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+
+    function step() {
+      if (!target) return false;
+      const dx = target.x - r.x, dy = target.y - r.y, d = Math.hypot(dx, dy);
+      const far = d > target.stop;
+      const turn = Math.atan2(Math.sin(Math.atan2(dy, dx) - r.t), Math.cos(Math.atan2(dy, dx) - r.t));
+      // slow down to turn, like a real drivetrain
+      const goal = far ? clamp((d - target.stop) * 0.05, 0.8, 10) * Math.max(0.1, Math.cos(turn)) : 0;
+      r.speed += (goal - r.speed) * 0.14;
+      if (far) r.t += clamp(turn * 0.16, -0.13, 0.13);
+      r.x += Math.cos(r.t) * r.speed;
+      r.y += Math.sin(r.t) * r.speed;
+      const tail = trail[trail.length - 1];
+      if (!tail || Math.hypot(tail[0] - r.x, tail[1] - r.y) > 12) {
+        trail.push([r.x, r.y]);
+        if (trail.length > 45) trail.shift();
+      }
+      return far || r.speed > 0.05;
+    }
+
+    function draw() {
+      g.clearRect(0, 0, width, height);
+      g.fillStyle = BLUE;
+      trail.forEach(([x, y], n) => {
+        g.globalAlpha = 0.55 * (n + 1) / trail.length;
+        g.fillRect(x - 2, y - 2, 4, 4);
+      });
+      g.globalAlpha = 1;
+      g.save();
+      g.translate(r.x, r.y); g.rotate(r.t);
+      g.fillStyle = MUTED;
+      [[-15, -17], [3, -17], [-15, 12], [3, 12]].forEach(([x, y]) => g.fillRect(x, y, 12, 5));
+      g.fillStyle = CARD; g.strokeStyle = INK; g.lineWidth = 2;
+      g.fillRect(-17, -12, 34, 24); g.strokeRect(-17, -12, 34, 24);
+      g.strokeStyle = BLUE; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(26, 0); g.stroke();
+      g.restore();
+    }
+
+    function tick(now) {
+      frame = 0;
+      let moving = true, steps = clamp(Math.round((now - last) / 16.7), 0, 4);
+      if (steps) last = now;
+      while (steps-- > 0) moving = step();
+      draw();
+      if (moving) frame = requestAnimationFrame(tick);
+    }
+    function wake() {
+      if (!frame) { last = performance.now() - 17; frame = requestAnimationFrame(tick); }
+    }
+    const go = (e) => { target = { x: e.clientX, y: e.clientY, stop: STOP }; wake(); };
+
+    // capture, so nothing on the page can keep these from arriving
+    addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") go(e); }, { passive: true, capture: true });
+    addEventListener("click", (e) => { if (e.pointerType === "touch" || e.pointerType === "pen") go(e); }, true);
+    addEventListener("scroll", () => {
+      const moved = scrollY - lastScroll;
+      lastScroll = scrollY;
+      trail.forEach((p) => { p[1] -= moved; });        // the trail stays on the page
+      if (!finePointer) {                              // so does the robot on a phone
+        r.y -= moved;
+        if (target) target.y -= moved;
+      }
+      wake();
+    }, { passive: true });
+    addEventListener("resize", () => {
+      size();
+      if (finePointer) { r.x = Math.min(r.x, width - 30); r.y = Math.min(r.y, height - 30); }
+      draw(); wake();
+    });
+
+    // carry on from the same spot after changing page
+    const KEY = "robot";
+    addEventListener("pagehide", () => {
+      try { sessionStorage.setItem(KEY, JSON.stringify([r.x, r.y, r.t])); } catch (e) { /* storage is off */ }
+    });
+    size();
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { /* storage is off */ }
+    if (finePointer && saved && saved.every(Number.isFinite)) {
+      r.x = clamp(saved[0], 0, width); r.y = clamp(saved[1], 0, height); r.t = saved[2];
+    } else {
+      const floor = document.querySelector(".hero").getBoundingClientRect().bottom - 34;
+      r.y = floor;
+      target = { x: width * (width > 900 ? 0.72 : 0.8), y: floor, stop: 12 };
+    }
+    draw(); wake();
   }
 
   // ---------- sections rise in as they enter the screen ----------
@@ -261,6 +330,7 @@
   root.classList.add("motion");
   reveals();
   drivers();
+  follower();
   if (finePointer) cursor();
   // the heading font has to be loaded before it can be sampled
   document.fonts.load('700 100px "Hanken Grotesk"', "Kenny Shi").then(header, header);

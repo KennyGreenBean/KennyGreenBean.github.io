@@ -146,6 +146,7 @@
   }
 
   // ---------- a small robot follows the pointer, driving around everything on the page ----------
+  // The planning and driving are in planner.js. This part tells it what's on the page.
   function follower() {
     const canvas = document.createElement("canvas");
     canvas.className = "follower";
@@ -153,21 +154,17 @@
     document.body.append(canvas);
     const g = canvas.getContext("2d");
     const css = getComputedStyle(root), color = (name) => css.getPropertyValue("--" + name).trim();
-    const INK = color("ink"), BLUE = color("accent"), CARD = color("card"), MUTED = color("muted");
-    const SCALE = 0.8;
-    const RADIUS = 22;      // nothing on the robot reaches further than this from its centre
-    const CLEAR = 25;       // distance the planner keeps from every element
+    const COLORS = { ink: color("ink"), accent: color("accent"), card: color("card"), muted: color("muted") };
+    const { RADIUS, CELL } = Planner;
     const STOP = 40;        // parks this far from the pointer in open space
-    const PACE = 0.96;      // overall speed
     const LIMIT = 1000;     // ms the robot may keep driving after the pointer reaches an element
-    const CELL = 12;        // planning grid, px
     const SIDE = 48;        // the robot may slip off screen this far to get around things
 
     // every position here is a page position, so the robot stays put when the page scrolls
-    const r = { x: 0, y: 0, t: 0, speed: 0 };
+    const r = new Planner.Robot(0.96);
     let width = 0, height = 0, frame = 0, last = 0, owed = 0;
     let boxes = [], boxesAt = -1e9, grid = null;
-    let pointer = null, stop = STOP, path = null, trail = [], stale = false, stuck = 0, retries = 0, blind = 0;
+    let pointer = null, stop = STOP;
     let on = [];            // the elements the pointer is on
     let offTitle = true;    // keep off the page title until the visitor sends the robot somewhere
     let deadline = Infinity; // when to be parked, once the pointer is on an element
@@ -175,7 +172,7 @@
     // ---- obstacles: the real extent of text, pictures and controls ----
     // not the page title: the robot is allowed to drive through that one
     const TEXT = "h2, h3, h4, p, li, legend, label, caption, .label";
-    const BLOCKS = "img, video, .clip, .card, svg, table, button, input, #map, #zoom, .driver";
+    const BLOCKS = "img, video, .clip, .card, svg, table, button, input, #map, #zoom, #plan, .driver";
     function findBoxes() {
       boxesAt = performance.now();
       boxes = [];
@@ -192,58 +189,18 @@
       });
       document.querySelectorAll(BLOCKS).forEach((el) => add(el, el.getBoundingClientRect()));
     }
-    const hits = (x, y, gap) => boxes.some((b) =>
-      x > b[0] - gap && x < b[2] + gap && y > b[1] - gap && y < b[3] + gap);
 
-    // ---- planning: flood the free space from the robot, then walk back from the best cell ----
-    function buildGrid() {
-      const left = -SIDE, top = scrollY - SIDE;
-      const cols = Math.ceil((width + 2 * SIDE) / CELL), rows = Math.ceil((height + 2 * SIDE) / CELL);
-      const blocked = new Uint8Array(cols * rows);
-      for (const b of boxes) {
-        const c0 = Math.max(0, Math.ceil((b[0] - CLEAR - left) / CELL - 0.5));
-        const c1 = Math.min(cols - 1, Math.floor((b[2] + CLEAR - left) / CELL - 0.5));
-        const r0 = Math.max(0, Math.ceil((b[1] - CLEAR - top) / CELL - 0.5));
-        const r1 = Math.min(rows - 1, Math.floor((b[3] + CLEAR - top) / CELL - 0.5));
-        for (let row = r0; row <= r1; row++) blocked.fill(1, row * cols + c0, row * cols + Math.max(c0, c1 + 1));
-      }
-      grid = { left, top, cols, rows, blocked,
-        x: (i) => left + (i % cols + 0.5) * CELL,
-        y: (i) => top + (Math.floor(i / cols) + 0.5) * CELL };
-    }
-    function nearest(x, y, allowed) {
-      let best = -1, bestD = Infinity;
-      for (let i = 0; i < grid.blocked.length; i++) {
-        if (!allowed(i)) continue;
-        const d = (grid.x(i) - x) ** 2 + (grid.y(i) - y) ** 2;
-        if (d < bestD) { bestD = d; best = i; }
-      }
-      return best;
-    }
+    const buildGrid = () => {
+      grid = Planner.makeGrid(boxes, -SIDE, scrollY - SIDE, width + 2 * SIDE, height + 2 * SIDE);
+    };
+    const nearest = (x, y, allowed) => Planner.nearest(grid, x, y, allowed);
     const isFree = (i) => !grid.blocked[i];
     const onScreen = (i) => {
       const x = grid.x(i), y = grid.y(i) - scrollY;
       return x > RADIUS && x < width - RADIUS && y > RADIUS && y < height - RADIUS;
     };
-    function flood(start) {
-      const { cols, rows, blocked } = grid;
-      const from = new Int32Array(blocked.length).fill(-1), queue = [start];
-      from[start] = start;
-      for (let head = 0; head < queue.length; head++) {
-        const i = queue[head], c = i % cols, row = (i - c) / cols;
-        const free = (dc, dr) => c + dc >= 0 && c + dc < cols && row + dr >= 0 && row + dr < rows &&
-          !blocked[i + dc + dr * cols];
-        const visit = (n) => { if (from[n] < 0) { from[n] = i; queue.push(n); } };
-        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (free(dc, dr)) visit(i + dc + dr * cols);
-        // diagonals only when both sides are open, so corners aren't clipped
-        for (const [dc, dr] of [[1, 1], [1, -1], [-1, 1], [-1, -1]])
-          if (free(dc, 0) && free(0, dr) && free(dc, dr)) visit(i + dc + dr * cols);
-      }
-      return from;
-    }
-
     function plan() {
-      stale = false;
+      r.stale = false;
       if (!pointer) return;
       if (performance.now() - boxesAt > 250) findBoxes();
       buildGrid();
@@ -253,33 +210,23 @@
       const y = r.y - scrollY;
       if (y < -SIDE || y > height + SIDE) {
         const goal = nearest(px, py, (i) => isFree(i) && onScreen(i));
-        if (goal < 0) { path = null; return; }
-        const reach = flood(goal), row = y < 0 ? 0 : grid.rows - 1;
+        if (goal < 0) { r.path = null; return; }
+        const reach = Planner.search(grid, goal).from, row = y < 0 ? 0 : grid.rows - 1;
         let entry = nearest(r.x, y < 0 ? grid.top : grid.top + grid.rows * CELL,
           (i) => reach[i] >= 0 && Math.floor(i / grid.cols) === row);
         if (entry < 0) entry = nearest(px, py, (i) => reach[i] >= 0 && !onScreen(i));
         if (entry < 0) entry = goal;
         r.x = grid.x(entry); r.y = grid.y(entry); r.speed = 0;
         r.t = Math.atan2(py - r.y, px - r.x);
-        trail = [];
+        r.trail = [];
       }
 
       const start = nearest(r.x, r.y, isFree);
-      if (start < 0) { path = null; return; }
-      const from = flood(start);
+      if (start < 0) { r.path = null; return; }
+      const { from } = Planner.search(grid, start);
       const goal = nearest(px, py, (i) => from[i] >= 0 && onScreen(i));
-      if (goal < 0) { path = null; return; }
-      path = [];
-      for (let i = goal; ; i = from[i]) { path.push([grid.x(i), grid.y(i)]); if (i === start) break; }
-      path.reverse();
-      stuck = blind = 0;
-    }
-
-    function clearLine(x0, y0, x1, y1) {
-      const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5);
-      for (let k = 1; k <= n; k++)
-        if (hits(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, RADIUS + 1)) return false;
-      return true;
+      if (goal < 0) { r.path = null; return; }
+      r.follow(Planner.route(grid, from, goal));
     }
 
     // tell the title where the robot is
@@ -288,88 +235,32 @@
       robotMoved();
     }
 
-    // ---- driving ----
     function step() {
-      if (!path) return false;
       // ease off over the last 0.35 s, so it is standing still when time is up
-      const ease = clamp((deadline - performance.now()) / 350, 0, 1);
-      if (ease === 0) { path = null; r.speed = 0; return false; }
-      const end = path[path.length - 1];
-      const left = Math.hypot(end[0] - r.x, end[1] - r.y);
-      const toPointer = pointer ? Math.hypot(pointer.x - r.x, pointer.y - r.y) : Infinity;
-      // distance left to brake in: to the end of the path, or to just short of the pointer
-      const room = Math.min(left, stop && path.length < 12 ? Math.max(0, toPointer - stop) : Infinity);
-      if (room < 1.5 && r.speed < 0.4) { path = null; r.speed = 0; return false; }
-
-      // aim at the furthest point of the path in plain sight
-      let aim = 0;
-      for (let k = path.length - 1; k > 0; k -= k > 24 ? 4 : 1)
-        if (clearLine(r.x, r.y, path[k][0], path[k][1])) { aim = k; break; }
-      if (aim > 0) path.splice(0, aim);
-      else if (path.length > 1 && Math.hypot(path[0][0] - r.x, path[0][1] - r.y) < 4) path.shift();
-      const [ax, ay] = path[0], d = Math.hypot(ax - r.x, ay - r.y);
-      // drifted off the line and something is in the way now: plan again from here
-      blind = aim === 0 && d > 2 * CELL && !clearLine(r.x, r.y, ax, ay) ? blind + 1 : 0;
-      if (blind > 6) { stale = true; blind = 0; }
-
-      let turn = Math.atan2(ay - r.y, ax - r.x) - r.t;
-      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-      // turn on the spot for sharp corners, like a tank drive
-      const goal = Math.abs(turn) > 0.35 ? 0 : clamp(Math.min(room, Math.max(d, path.length > 1 ? 60 : 0)) * 0.06, 0.15, 10) * Math.cos(turn) * PACE;
-      r.speed += (goal - r.speed) * (goal < r.speed ? 0.25 : 0.12);
-      r.speed = Math.min(r.speed, 10 * PACE * ease);
-      r.t += clamp(turn * 0.25, -0.16, 0.16) * PACE * ease;
-      const move = Math.min(r.speed, d), nx = r.x + Math.cos(r.t) * move, ny = r.y + Math.sin(r.t) * move;
-      const inside = hits(r.x, r.y, RADIUS), x = r.x, y = r.y;
-      // last line of defence: slide along an element rather than onto it
-      if (inside || !hits(nx, ny, RADIUS)) { r.x = nx; r.y = ny; }
-      else if (!hits(nx, r.y, RADIUS)) r.x = nx;
-      else if (!hits(r.x, ny, RADIUS)) r.y = ny;
-
-      stuck = Math.hypot(r.x - x, r.y - y) < 0.05 && Math.abs(turn) < 0.5 ? stuck + 1 : 0;
-      if (stuck > 30) {
-        if (++retries > 2) { path = null; return false; }
-        stale = true;
-      }
-      report(r.x - x, r.y - y);
-      const tail = trail[trail.length - 1];
-      if (!tail || Math.hypot(tail[0] - r.x, tail[1] - r.y) > 12) {
-        trail.push([r.x, r.y]);
-        if (trail.length > 45) trail.shift();
-      }
-      return true;
+      const ease = clamp((deadline - performance.now()) / 350, 0, 1), { x, y } = r;
+      const moving = r.step(boxes, pointer, stop, ease);
+      if (moving) report(r.x - x, r.y - y);
+      return moving;
     }
 
     function draw() {
       g.clearRect(0, 0, width, height);
       g.save();
       g.translate(0, -scrollY);
-      g.fillStyle = BLUE;
-      trail.forEach(([x, y], n) => {
-        g.globalAlpha = 0.55 * (n + 1) / trail.length;
-        g.fillRect(x - 2, y - 2, 4, 4);
-      });
-      g.globalAlpha = 1;
-      g.translate(r.x, r.y); g.rotate(r.t); g.scale(SCALE, SCALE);
-      g.fillStyle = MUTED;
-      [[-15, -17], [3, -17], [-15, 12], [3, 12]].forEach(([x, y]) => g.fillRect(x, y, 12, 5));
-      g.fillStyle = CARD; g.strokeStyle = INK; g.lineWidth = 2;
-      g.fillRect(-17, -12, 34, 24); g.strokeRect(-17, -12, 34, 24);
-      g.strokeStyle = BLUE; g.lineWidth = 3;
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(26, 0); g.stroke();
+      r.draw(g, COLORS);
       g.restore();
     }
 
     function tick(now) {
       frame = 0;
-      if (stale) plan();
+      if (r.stale) plan();
       let moving = true;
       owed = Math.min(owed + now - last, 70);
       last = now;
       for (; owed >= STEP; owed -= STEP) moving = step();
       if (!moving && (robot.vx || robot.vy)) report(0, 0);
       draw();
-      if (moving || stale) frame = requestAnimationFrame(tick);
+      if (moving || r.stale) frame = requestAnimationFrame(tick);
     }
     function wake() {
       if (!frame) { last = performance.now(); owed = STEP; frame = requestAnimationFrame(tick); }
@@ -389,14 +280,14 @@
       pointer = { x, y };
       // go right up to the edge of an element, and right to the pointer inside the title
       stop = now.length || e.target.closest("h1") ? 0 : STOP;
-      stale = true; retries = 0;
+      r.stale = true; r.retries = 0;
       wake();
     };
 
     // capture, so nothing on the page can keep these from arriving
     addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") go(e); }, { passive: true, capture: true });
     // scrolling leaves the robot behind on its part of the page until the pointer next moves
-    addEventListener("scroll", () => { stale = false; on = []; wake(); }, { passive: true });
+    addEventListener("scroll", () => { r.stale = false; on = []; wake(); }, { passive: true });
 
     function size() {
       const ratio = window.devicePixelRatio || 1;
@@ -412,7 +303,7 @@
       if (i >= 0) { r.x = grid.x(i); r.y = grid.y(i); }
     }
     addEventListener("resize", () => {
-      size(); path = null; trail = [];
+      size(); r.path = null; r.trail = [];
       place(r.x, r.y);
       draw();
     });
@@ -431,7 +322,7 @@
     } else {
       const floor = document.querySelector(".hero").getBoundingClientRect().bottom - 30;
       place(-SIDE, floor + scrollY);
-      pointer = { x: width * 0.72, y: floor + scrollY }; stop = 0; stale = true;
+      pointer = { x: width * 0.72, y: floor + scrollY }; stop = 0; r.stale = true;
     }
     draw(); wake();
   }

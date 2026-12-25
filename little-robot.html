@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little Robot | Kenny Shi</title>
+<meta name="description" content="A small robot that plans its own route around obstacles, with an interactive map showing how it searches.">
+<meta property="og:title" content="Little Robot | Kenny Shi">
+<meta property="og:description" content="A small robot that plans its own route around obstacles, with an interactive map showing how it searches.">
+<meta name="theme-color" content="#10141b">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/HankenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css?v=9a3266d7">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="menu wrap" aria-label="Pages">
+  <ul>
+    <li><a href="index.html">Kenny Shi</a></li>
+    <li><a href="simulator.html">Localization Simulator</a></li>
+    <li><a href="robotics.html">Robotics</a></li>
+    <li><a href="little-robot.html" aria-current="page">Little Robot</a></li>
+  </ul>
+</nav>
+<main id="main">
+<div class="hero">
+<canvas aria-hidden="true"></canvas>
+<header class="top wrap">
+  <h1>Little Robot</h1>
+  <div class="intro">
+    <p>This robot plans its own route around obstacles.<span class="with-mouse"> It's the one that follows the cursor around this site, avoiding everything on the page.</span></p>
+  </div>
+</header>
+</div>
+
+<section class="wrap demo" aria-label="Path planning demo">
+  <p id="plan-help" class="keys-any"><span class="with-mouse">Click</span><span class="with-touch">Tap</span> the map to send the robot there.</p>
+  <canvas id="plan" tabindex="0" role="application" aria-label="Map with blocks and the robot. The arrow keys move its destination." aria-describedby="plan-help"></canvas>
+  <p id="plan-text" class="small" aria-live="polite">The blocks are obstacles.</p>
+  <div class="demo-controls">
+    <label class="check"><input type="checkbox" id="show-grid" checked> <span><i class="swatch near"></i>too close to a block</span></label>
+    <label class="check"><input type="checkbox" id="show-search" checked> <span><i class="swatch searched"></i>squares it searched</span></label>
+    <label class="check"><input type="checkbox" id="show-route" checked> <span><i class="swatch route"></i>the route it found</span></label>
+    <button type="button" id="new-layout">New layout</button>
+  </div>
+  <noscript><p>The map needs JavaScript.</p></noscript>
+
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><h3>Map the obstacles</h3><p>Every block is grown by a bit more than the robot's own size. Then the robot can be planned for as a single point.</p></li>
+    <li><h3>Make a grid</h3><p>The map is split into 12 pixel squares. Each one is either free or too close to a block.</p></li>
+    <li><h3>Search</h3><p>A breadth-first search spreads out from the robot through the free squares, and remembers how it reached each one.</p></li>
+    <li><h3>Trace the route</h3><p>The goal is the reachable square closest to the pin. Following the search backwards from there gives the route.</p></li>
+    <li><h3>Cut the corners</h3><p>The robot doesn't follow every square. It steers for the furthest point on the route it can reach in a straight line.</p></li>
+    <li><h3>Drive</h3><p>It turns on the spot for sharp corners, and slows down as it arrives. If something gets in the way, it plans again.</p></li>
+  </ol>
+  <p class="small">Written in JavaScript with Claude Code. <a href="https://github.com/KennyGreenBean/KennyGreenBean.github.io/blob/main/js/planner.js">See the code on GitHub</a></p>
+</section>
+
+</main>
+
+<div class="track" aria-hidden="true"></div>
+<footer class="wrap foot">
+  <p>Kenny Shi</p>
+  <ul class="links">
+    <li><a href="https://github.com/KennyGreenBean">GitHub</a></li>
+    <li><a href="https://www.linkedin.com/in/kennyminyishi/">LinkedIn</a></li>
+    <li><a href="mailto:kenny.shi@mail.utoronto.ca">kenny.shi@mail.utoronto.ca</a></li>
+  </ul>
+</footer>
+<script src="js/planner.js?v=e1b0fdf3"></script>
+<script src="js/demo.js?v=3e838257"></script>
+<script src="js/motion.js?v=a89ca596"></script>
+</body>
+</html>

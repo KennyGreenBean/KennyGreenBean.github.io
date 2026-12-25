@@ -14,7 +14,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 "Hank
 @media (hover:hover) and (pointer:fine){
   html{cursor:url(../img/waypoint.png) 12 30,auto;cursor:image-set(url(../img/waypoint.png) 1x,url(../img/waypoint-2x.png) 2x) 12 30,auto}
   a,button,label,input{cursor:url(../img/waypoint-click.png) 12 30,pointer!important;cursor:image-set(url(../img/waypoint-click.png) 1x,url(../img/waypoint-click-2x.png) 2x) 12 30,pointer!important}
-  #map,button[aria-disabled=true]{cursor:url(../img/waypoint.png) 12 30,auto!important;cursor:image-set(url(../img/waypoint.png) 1x,url(../img/waypoint-2x.png) 2x) 12 30,auto!important}
+  #map,#plan,button[aria-disabled=true]{cursor:url(../img/waypoint.png) 12 30,auto!important;cursor:image-set(url(../img/waypoint.png) 1x,url(../img/waypoint-2x.png) 2x) 12 30,auto!important}
 }
 .wrap{width:min(1180px,100% - 2*var(--gap));margin-inline:auto}
 h1,h2,h3,h4,h5,p,ul,figure,table{margin:0}
@@ -55,11 +55,11 @@ h1{font-size:clamp(3.25rem,8vw,6rem);line-height:1;letter-spacing:0;width:max-co
 .home .about p:first-child{font-weight:600}
 .home .about p+p{color:var(--muted)}
 .home .intro .links a{padding-block:.2rem}
-.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem;padding-bottom:clamp(2.5rem,6vw,5rem)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem;padding-bottom:clamp(2.5rem,6vw,5rem)}
 .card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;color:var(--ink);text-decoration:none}
 .card:hover{color:var(--ink);border-color:var(--accent)}
-.card img{display:block;width:100%;height:auto;object-fit:cover;aspect-ratio:3/2;flex:1 0 auto}
-.label{padding:1.1rem 1.25rem 1.25rem;color:var(--muted);margin-top:auto}
+.card img{display:block;width:100%;height:auto;object-fit:cover;aspect-ratio:3/2;flex:none}
+.label{padding:1.1rem 1.25rem 1.25rem;color:var(--muted)}
 .label strong{display:block;color:var(--ink);font-size:1.5rem;letter-spacing:-.02em;line-height:1.3}
 .next{padding-block:clamp(1.5rem,4vw,3rem)}
 .next a{font-weight:700;font-size:clamp(1.5rem,2.4vw,2rem);letter-spacing:-.02em}
@@ -138,6 +138,23 @@ input[type=checkbox]:checked{background:linear-gradient(45deg,transparent 43%,va
 .about-sim a{font-weight:600}
 @media (hover:none) and (pointer:coarse){.keys{display:none}.check{min-height:42px}input[type=range]{height:42px}}
 
+/* little robot page */
+.demo{padding-bottom:clamp(2rem,5vw,4rem)}
+#plan{height:clamp(320px,46vw,540px);background:var(--card);border:1px solid var(--line);margin-block:.6rem .5rem}
+.demo-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.75rem;margin-top:.5rem}
+.demo-controls button{margin-left:auto}
+.swatch{display:inline-block;width:14px;height:14px;margin-right:.5rem;vertical-align:-2px}
+.swatch.near{background:color-mix(in srgb,var(--guess) 45%,var(--card))}
+.swatch.searched{background:color-mix(in srgb,var(--accent) 55%,var(--card))}
+.swatch.route{background:var(--solo);width:8px;height:8px;margin:0 .65rem 0 3px;vertical-align:1px}
+.demo h2{font-size:clamp(1.5rem,2.4vw,2rem);margin:clamp(2rem,5vw,3.5rem) 0 1.25rem}
+.steps{list-style-position:inside;margin:0 0 1.75rem;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem var(--gap)}
+.steps li{border-top:1px solid var(--line);padding-top:.9rem;font-weight:700}
+.steps h3{display:inline;font-size:1.125rem;letter-spacing:0}
+.steps p{font-weight:400;margin-top:.35rem}
+.with-touch{display:none}
+@media not all and (hover:hover) and (pointer:fine){.with-mouse{display:none}.with-touch{display:inline}}
+
 /* projects: title on the left, work on the right */
 .project{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1.25rem var(--gap);border-top:1px solid var(--line);padding-block:clamp(1.75rem,4vw,3rem)}
 .project h2,.project h3{font-size:clamp(1.5rem,2.4vw,2rem)}
@@ -179,11 +196,16 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 @media (min-width:901px){.under>.copy{position:sticky;top:1.5rem;align-self:start}}
 @media (max-width:900px){
   .controls{grid-template-columns:minmax(0,1fr)}
-  .top,.project,.vex-intro,.about-sim{grid-template-columns:minmax(0,1fr)}
+  .top,.steps,.project,.vex-intro,.about-sim{grid-template-columns:minmax(0,1fr)}
   .bench{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "pad" "readout" "controls"}
   .padrow{padding-block:1rem}.results{padding-top:.75rem}#problem{min-height:3.4em}
 }
-@media (max-width:640px){.cards{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card:last-child{grid-column:1/-1}
+  .card:last-child img{aspect-ratio:5/2}
+}
+@media (max-width:640px){.cards{grid-template-columns:minmax(0,1fr)}.card:last-child img{aspect-ratio:3/2}}
 @media (max-width:560px){
   .results{font-size:.875rem}
   .key{width:19px;margin-right:.45rem}
@@ -219,6 +241,15 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
   .menu{view-transition-name:menu}
   html{scroll-behavior:smooth}
 }
-@media (max-width:385px){.menu ul{gap:0 .6rem}.menu a{font-size:.875rem}}
+@media (max-width:600px){
+  /* name on its own line, pages under it */
+  .menu{padding-block:.6rem .25rem}
+  .menu ul{gap:0 1.1rem}
+  .menu li:first-child{flex:0 0 100%}
+  .menu a{font-size:.9375rem;padding-block:.45rem}
+  .demo-controls button{margin:.5rem 0 0}
+}
+@media (max-width:380px){.menu ul{gap:0 .8rem}.menu a{font-size:.875rem}}
+@media (max-width:340px){.menu ul{gap:0 .6rem}.menu a{font-size:.8125rem}}
 @media (max-width:350px){.results{font-size:.8rem}}
 @media print{.rise{opacity:1;transform:none}.particles h1{color:inherit}.hero canvas,.follower{display:none}}

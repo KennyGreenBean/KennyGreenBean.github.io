@@ -157,11 +157,13 @@
     const COLORS = { ink: color("ink"), accent: color("accent"), card: color("card"), muted: color("muted") };
     const { RADIUS, CELL } = Planner;
     const STOP = 40;        // parks this far from the pointer in open space
-    const LIMIT = 1000;     // ms the robot may keep driving after the pointer reaches an element
+    const LIMIT = 1000;     // ms the robot keeps following after the pointer reaches an element
+    const REST = 1000;      // ms it then stands still before wandering off, if the pointer is still there
     const SIDE = 48;        // the robot may slip off screen this far to get around things
 
     // every position here is a page position, so the robot stays put when the page scrolls
-    const r = new Planner.Robot(0.96);
+    const PACE = 0.96, STROLL = 0.3;        // speed when following the pointer, and when wandering
+    const r = new Planner.Robot(PACE);
     let width = 0, height = 0, frame = 0, last = 0, owed = 0;
     let boxes = [], boxesAt = -1e9, grid = null;
     let pointer = null, stop = STOP;
@@ -238,7 +240,7 @@
 
     function step() {
       // ease off over the last 0.35 s, so it is standing still when time is up
-      const ease = clamp((deadline - performance.now()) / 350, 0, 1), { x, y } = r;
+      const ease = wandering ? 1 : clamp((deadline - performance.now()) / 350, 0, 1), { x, y } = r;
       const moving = r.step(boxes, pointer, stop, ease);
       if (moving) report(r.x - x, r.y - y);
       return moving;
@@ -266,18 +268,56 @@
     function wake() {
       if (!frame) { last = performance.now(); owed = STEP; frame = requestAnimationFrame(tick); }
     }
+
+    // ---- left alone for a bit, it wanders around the empty parts of the screen ----
+    const BORED = 4000;     // ms without any input before it sets off
+    let wanderAt = performance.now() + BORED, wandering = false;
+    // the visitor is back: finish wandering and wait again
+    function awake() {
+      wanderAt = performance.now() + BORED;
+      if (!wandering) return;
+      wandering = false;
+      r.pace = PACE;
+      r.stale = false; r.path = null;
+      on = [];              // so the pointer counts as arriving afresh wherever it is
+    }
+    function wander() {
+      if (document.hidden || performance.now() < wanderAt || r.path || r.stale) return;
+      if (document.querySelector(".clip.playing")) return;    // don't distract from a video
+      findBoxes(); buildGrid();
+      const spots = [];
+      for (let i = 0; i < grid.blocked.length; i++) {
+        const d = Math.hypot(grid.x(i) - r.x, grid.y(i) - r.y);
+        if (isFree(i) && onScreen(i) && d > 120) spots.push(i);
+      }
+      wanderAt = performance.now() + 1500 + 2500 * Math.random();
+      if (!spots.length) return;
+      const spot = spots[Math.floor(Math.random() * spots.length)];
+      wandering = true;
+      r.pace = STROLL;
+      pointer = { x: grid.x(spot), y: grid.y(spot) };
+      stop = 0;
+      r.stale = true; r.retries = 0;
+      wake();
+    }
+    setInterval(wander, 100);
+    // pointer moves are handled in go()
+    ["scroll", "keydown"].forEach((type) => addEventListener(type, awake, { passive: true }));
+
     const go = (e) => {
       if (offTitle || performance.now() - boxesAt > 250) { offTitle = false; findBoxes(); }
       const x = e.clientX, y = e.clientY + scrollY;
       const now = boxes.filter((b) => x > b[0] && x < b[2] && y > b[1] && y < b[3]);
-      // still on the same element: keep the spot chosen when the pointer went in
-      const same = now.some((b) => on.some((o) =>
-        Math.abs(b[0] - o[0]) < 2 && Math.abs(b[2] - o[2]) < 2 && Math.abs(b[3] - o[3]) < 2));
-      // the clock starts when the pointer leaves empty space, and only empty space resets it
-      if (!now.length) deadline = Infinity;
-      else if (!on.length) deadline = performance.now() + LIMIT;
+      // the clock starts when the pointer leaves empty space, and only empty space resets it:
+      // follow for LIMIT, stand still for REST, then wander until the pointer is back in the open
+      if (!now.length) { awake(); deadline = Infinity; }
+      else if (!on.length) {
+        awake();
+        deadline = performance.now() + LIMIT;
+        wanderAt = deadline + REST;
+      }
       on = now;
-      if (same || performance.now() >= deadline) return;
+      if (performance.now() >= deadline) return;
       pointer = { x, y };
       // go right up to the edge of an element, and right to the pointer inside the title
       stop = now.length || e.target.closest("h1") ? 0 : STOP;

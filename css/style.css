@@ -44,7 +44,7 @@ h1{font-size:clamp(3.25rem,8vw,6rem);line-height:1;letter-spacing:0;width:max-co
 .card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;color:var(--ink);text-decoration:none}
 .card:hover{color:var(--ink);border-color:var(--accent)}
 .card.wide{grid-row:span 2}
-.card img{display:block;width:100%;height:auto;object-fit:cover;aspect-ratio:3/2}
+.card img{display:block;width:100%;height:auto;object-fit:cover;aspect-ratio:3/2;flex:1 0 auto}
 .card.wide img{aspect-ratio:10/7;flex:1 0 auto}
 .label{padding:1.1rem 1.25rem 1.25rem;color:var(--muted);margin-top:auto}
 .label strong{display:block;color:var(--ink);font-size:1.5rem;letter-spacing:-.02em;line-height:1.3}

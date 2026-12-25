@@ -189,6 +189,10 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 .clip.playing::after{opacity:0}
 .clip.playing button::after{opacity:0;clip-path:polygon(0 0,33% 0,33% 100%,66% 100%,66% 0,100% 0,100% 100%,0 100%)}
 .clip.playing:hover::after,.clip.playing button:hover::after,.clip.playing button:focus-visible::after{opacity:1}
+.awards{list-style:none;padding:0;margin-top:.35rem;display:grid;gap:.6rem}
+.awards strong{display:block}
+.awards li{color:var(--muted)}
+.awards strong{color:var(--ink);font-weight:600}
 .watch{list-style:none;padding:0;margin-top:.25rem}
 .watch a{display:inline-block;padding:.4rem 0;font-weight:600}
 .project .links{margin-top:.5rem}

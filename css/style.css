@@ -169,6 +169,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
 .vex-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:.75rem var(--gap);border-top:1px solid var(--line);padding-block:clamp(1.75rem,4vw,3rem)}
 .vex-intro h2{font-size:clamp(1.5rem,2.4vw,2rem)}
 .vex-intro p{font-size:1.1875rem;max-width:34em}
+.vex-intro .when{font-size:1rem}
 .row{display:flex;gap:1rem;align-items:flex-start}
 .rows{display:grid;gap:1.25rem}
 figure{flex:var(--ar) 1 0;min-width:0}

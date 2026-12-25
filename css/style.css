@@ -40,12 +40,10 @@ h1{font-size:clamp(3.25rem,8vw,6rem);line-height:1;letter-spacing:0;width:max-co
 .home .top{grid-template-columns:minmax(0,1fr);align-content:center;gap:clamp(1.5rem,4vh,2.5rem);min-height:calc(100svh - 190px)}
 .home h1{font-size:clamp(3.5rem,15.5vw,13rem)}
 .home .intro{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:1rem 3rem}
-.cards{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:1.25rem;padding-bottom:clamp(2.5rem,6vw,5rem)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem;padding-bottom:clamp(2.5rem,6vw,5rem)}
 .card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;color:var(--ink);text-decoration:none}
 .card:hover{color:var(--ink);border-color:var(--accent)}
-.card.wide{grid-row:span 2}
 .card img{display:block;width:100%;height:auto;object-fit:cover;aspect-ratio:3/2;flex:1 0 auto}
-.card.wide img{aspect-ratio:10/7;flex:1 0 auto}
 .label{padding:1.1rem 1.25rem 1.25rem;color:var(--muted);margin-top:auto}
 .label strong{display:block;color:var(--ink);font-size:1.5rem;letter-spacing:-.02em;line-height:1.3}
 .next{padding-block:clamp(1.5rem,4vw,3rem)}
@@ -101,8 +99,6 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);margin:0}
 .when+p{margin-top:1rem}
 .project p{max-width:38em}
 code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
-.rsx-body{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:var(--gap);align-items:center}
-.frames{width:100%}.frames text{font:600 22px "Hanken Grotesk",sans-serif}
 .vex-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:.75rem var(--gap);border-top:1px solid var(--line);padding-block:clamp(1.75rem,4vw,3rem)}
 .vex-intro h2{font-size:clamp(1.5rem,2.4vw,2rem)}
 .vex-intro p{font-size:1.1875rem;max-width:34em}
@@ -112,9 +108,9 @@ figure{flex:var(--ar) 1 0;min-width:0}
 figure img,video{display:block;width:100%;height:auto;border-radius:6px;background:var(--card)}
 figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:1.4}
 .stakes .row{max-width:620px}
-.clips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
-.clip{position:relative;overflow:hidden;border-radius:6px}
-.clip.wide{grid-column:1/-1}
+.clips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.clip{position:relative;overflow:hidden;border-radius:6px;aspect-ratio:4/3}
+.clip video{height:100%;object-fit:cover}
 .clip button{position:absolute;inset:0;width:100%;min-height:0;padding:0;background:none;border:0;border-radius:6px}
 .clip button:hover{transform:none}
 .clip button:focus-visible{outline-offset:-4px}
@@ -128,7 +124,6 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 .clip.playing:hover::after,.clip.playing button:hover::after,.clip.playing button:focus-visible::after{opacity:1}
 .watch{list-style:none;padding:0;margin-top:.25rem}
 .watch a{display:inline-block;padding:.4rem 0;font-weight:600}
-.personal{padding-bottom:clamp(2.5rem,6vw,4.5rem)}
 .project .links{margin-top:.5rem}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 2rem;padding-block:2rem}
 .foot p{font-weight:700;font-size:1.25rem}
@@ -145,13 +140,9 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 @media (max-width:560px){
   .field{margin-inline:calc(-1*var(--gap))}
   #map{border-radius:0;border-inline:0}
-  .controls,.rsx-body{grid-template-columns:minmax(0,1fr)}
-  .frames{max-width:320px}
-  /* portrait clips swipe sideways, running off the edge of the screen */
-  .clips{display:flex;flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(-1*var(--gap));padding-inline:var(--gap);scroll-padding-inline:var(--gap);gap:.75rem;scrollbar-width:none}
-  .clip{flex:0 0 auto;height:22rem;scroll-snap-align:start}
-  .clip video{height:100%;width:auto}
-  .clip.wide{max-width:none}
+  .controls,    /* clips swipe sideways, running off the edge of the screen */
+  .clips{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(-1*var(--gap));padding-inline:var(--gap);scroll-padding-inline:var(--gap);gap:.75rem;scrollbar-width:none}
+  .clip{flex:0 0 84%;scroll-snap-align:start}
   .under .row:last-child,.push .row,.spin .row{flex-direction:column}
   .under .row:last-child figure,.push .row figure,.spin .row figure{flex:none;width:100%}
 }

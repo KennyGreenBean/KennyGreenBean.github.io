@@ -20,7 +20,6 @@
     <li><a href="index.html">Kenny Shi</a></li>
     <li><a href="simulator.html">Simulator</a></li>
     <li><a href="robotics.html" aria-current="page">Robotics</a></li>
-    <li><a href="projects.html">Projects</a></li>
   </ul>
 </nav>
 <main id="main">
@@ -40,19 +39,10 @@
       <h2>Rover localization</h2>
       <p class="when">Robotics for Space Exploration (RSX), since September 2026. In progress.</p>
     </div>
-    <div class="rsx-body"><div>
+    <div class="copy">
       <p>RSX is U of T's rover team, and it competes in the University Rover Challenge. I'm on the Localization and Mapping subteam.</p>
       <p>I'm working on the frame transforms between <code>base_link</code> and <code>world</code>, so odometry and GPS share one frame. I'm also building a Kalman filter in ROS 2 that fuses GPS and odometry to correct drift.</p>
     </div>
-    <svg class="frames" viewBox="0 0 420 260" role="img" aria-label="Diagram: a transform links the world frame to the rover's base_link frame.">
-      <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs>
-      <g fill="none" stroke="currentColor" stroke-width="4">
-        <path d="M60 210v-90" marker-end="url(#tip)"/><path d="M60 210h90" marker-end="url(#tip)"/>
-        <path d="M78 194Q150 90 268 102" stroke-width="3" stroke-dasharray="4 8" stroke="var(--accent)" marker-end="url(#tip)"/>
-        <g transform="translate(300 110) rotate(-28)"><rect x="-38" y="-26" width="76" height="52" stroke-width="3"/><path d="M-30-34h20M10-34h20M-30 34h20M10 34h20" stroke-width="9"/><path d="M0 0h84" marker-end="url(#tip)"/><path d="M0 0v-74" marker-end="url(#tip)"/></g>
-      </g>
-      <g fill="currentColor"><circle cx="60" cy="210" r="6"/><circle cx="300" cy="110" r="6"/><text x="40" y="244">world</text><text x="270" y="190">base_link</text></g>
-    </svg></div>
   </article>
 
   <div class="vex-intro">
@@ -75,10 +65,10 @@
       <figure style="--ar:1.333"><img src="img/push-back-gen-2.jpg" width="1400" height="1050" loading="lazy" alt="Taller robot with curved white guides and two blue 8433W number plates, sitting on a storage bin."><figcaption>Gen 2</figcaption></figure>
     </div>
     <div class="clips">
-      <div class="clip wide"><video controls muted playsinline preload="none" width="1280" height="720" poster="img/push-back-2-poster.jpg" src="video/push-back-2.mp4" aria-label="Clip 1: the robot seen from above, moving between a loader, a long goal and the centre goal. No sound."></video></div>
-      <div class="clip"><video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-1-poster.jpg" src="video/push-back-1.mp4" aria-label="Clip 2: the robot drives along the field wall and scores blocks in a long goal. No sound."></video></div>
-      <div class="clip"><video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-3-poster.jpg" src="video/push-back-3.mp4" aria-label="Clip 3: the robot leaves its corner, collects blocks and scores in a long goal. No sound."></video></div>
-      <div class="clip"><video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-4-poster.jpg" src="video/push-back-4.mp4" aria-label="Clip 4: the robot visits the centre goal, a loader and a long goal. No sound."></video></div>
+      <div class="clip"><video controls muted playsinline preload="none" width="960" height="720" poster="img/push-back-clip-1.jpg" src="video/push-back-clip-1.mp4" aria-label="Clip 1: the robot seen from above, moving between a loader, a long goal and the centre goal. No sound."></video></div>
+      <div class="clip"><video controls muted playsinline preload="none" width="960" height="720" poster="img/push-back-clip-2.jpg" src="video/push-back-clip-2.mp4" aria-label="Clip 2: the robot drives along the field wall and scores blocks in a long goal. No sound."></video></div>
+      <div class="clip"><video controls muted playsinline preload="none" width="960" height="720" poster="img/push-back-clip-3.jpg" src="video/push-back-clip-3.mp4" aria-label="Clip 3: the robot leaves its corner, collects blocks and scores in a long goal. No sound."></video></div>
+      <div class="clip"><video controls muted playsinline preload="none" width="960" height="720" poster="img/push-back-clip-4.jpg" src="video/push-back-clip-4.mp4" aria-label="Clip 4: the robot visits the centre goal, a loader and a long goal. No sound."></video></div>
     </div>
     </div>
   </article>
@@ -135,8 +125,6 @@
     </div>
   </article>
 </div>
-
-<p class="wrap next"><a href="projects.html">Next: Projects</a></p>
 </main>
 
 <div class="track" aria-hidden="true"></div>

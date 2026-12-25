@@ -145,7 +145,7 @@
     }).observe(hero);
   }
 
-  // ---------- a small robot follows the pointer, driving around everything on the page ----------
+  // ---------- a small robot fetches whatever is clicked, driving around everything on the page ----------
   // The planning and driving are in planner.js. This part tells it what's on the page.
   function follower() {
     const canvas = document.createElement("canvas");
@@ -156,24 +156,22 @@
     const css = getComputedStyle(root), color = (name) => css.getPropertyValue("--" + name).trim();
     const COLORS = { ink: color("ink"), accent: color("accent"), card: color("card"), muted: color("muted") };
     const { RADIUS, CELL } = Planner;
-    const STOP = 40;        // parks this far from the pointer in open space
-    const LIMIT = 1000;     // ms the robot keeps following after the pointer reaches an element
-    const REST = 1000;      // ms it then stands still before wandering off, if the pointer is still there
     const SIDE = 48;        // the robot may slip off screen this far to get around things
 
     // every position here is a page position, so the robot stays put when the page scrolls
-    const PACE = 0.96, STROLL = 0.3;        // speed when following the pointer, and when wandering
+    const PACE = 0.96, STROLL = 0.3;        // speed when sent somewhere, and when wandering
     const r = new Planner.Robot(PACE);
     let width = 0, height = 0, frame = 0, last = 0, owed = 0;
     let boxes = [], boxesAt = -1e9, grid = null;
-    let pointer = null, stop = STOP;
-    let on = [];            // the elements the pointer is on
+    let pointer = null;     // where it is going
+    let errand = null;      // the link or button it is on its way to open
+    let rush = 1;           // steps per frame: more on long trips, so nobody waits long for a link
+    let rings = [];         // circles spreading out from things that were clicked or opened
     let offTitle = true;    // keep off the page title until the visitor sends the robot somewhere
-    let deadline = Infinity; // when to be parked, once the pointer is on an element
 
     // ---- obstacles: the real extent of text, pictures and controls ----
     // not the page title: the robot is allowed to drive through that one
-    // #bench is the whole simulator: one obstacle, so the robot stays put while the pointer moves between its parts
+    // #bench is the whole simulator: one obstacle, with its own controls
     const TEXT = "h2, h3, h4, p, li, legend, label, caption, figcaption, .label";
     const BLOCKS = "img, video, .clip, .card, svg, table, button, input, #bench, #plan, .driver";
     function findBoxes() {
@@ -182,8 +180,9 @@
       const range = document.createRange();
       const add = (el, b) => {
         if (b.width < 2 || b.height < 2) return;
-        // sections that haven't risen into place yet will end up 32px higher
-        const rise = el.closest(".rise:not(.in)") ? 32 : 0;
+        // a section still rising into place: keep clear of where it is now and where it will end up
+        const rising = el.closest(".rise");
+        const rise = rising ? Math.max(0, new DOMMatrix(getComputedStyle(rising).transform).m42) : 0;
         boxes.push([b.left, b.top + scrollY - rise, b.right, b.bottom + scrollY]);
       };
       document.querySelectorAll(offTitle ? "h1, " + TEXT : TEXT).forEach((el) => {
@@ -229,7 +228,13 @@
       const { from } = Planner.search(grid, start);
       const goal = nearest(px, py, (i) => from[i] >= 0 && onScreen(i));
       if (goal < 0) { r.path = null; return; }
-      r.follow(Planner.route(grid, from, goal));
+      const path = Planner.route(grid, from, goal);
+      r.follow(path);
+      if (wandering) { rush = 1; return; }
+      // about a second to reach a link, however far away it is
+      let length = 0;
+      for (let k = 1; k < path.length; k++) length += Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]);
+      rush = clamp(Math.ceil((length / (10 * PACE) + 40) / 60), 1, errand ? 4 : 1);
     }
 
     // tell the title where the robot is
@@ -239,9 +244,8 @@
     }
 
     function step() {
-      // ease off over the last 0.35 s, so it is standing still when time is up
-      const ease = wandering ? 1 : clamp((deadline - performance.now()) / 350, 0, 1), { x, y } = r;
-      const moving = r.step(boxes, pointer, stop, ease);
+      const { x, y } = r;
+      const moving = errand && errand.facing ? face() : r.step(boxes, pointer);
       if (moving) report(r.x - x, r.y - y);
       return moving;
     }
@@ -250,6 +254,15 @@
       g.clearRect(0, 0, width, height);
       g.save();
       g.translate(0, -scrollY);
+      const now = performance.now();
+      rings = rings.filter((o) => now - o.at < o.time);
+      g.strokeStyle = COLORS.accent; g.lineWidth = 2;
+      for (const o of rings) {
+        const t = clamp((now - o.at) / o.time, 0, 1);
+        g.globalAlpha = 1 - t;
+        g.beginPath(); g.arc(o.x, o.y, o.size * (1 - (1 - t) ** 3), 0, 2 * Math.PI); g.stroke();
+      }
+      g.globalAlpha = 1;
       r.draw(g, COLORS);
       g.restore();
     }
@@ -260,10 +273,12 @@
       let moving = true;
       owed = Math.min(owed + now - last, 70);
       last = now;
-      for (; owed >= STEP; owed -= STEP) moving = step();
+      for (; owed >= STEP; owed -= STEP)
+        for (let k = 0; k < rush && moving; k++) moving = step();
+      if (!moving && !r.stale && errand) moving = arrive();
       if (!moving && (robot.vx || robot.vy)) report(0, 0);
       draw();
-      if (moving || r.stale) frame = requestAnimationFrame(tick);
+      if (!frame && (moving || r.stale || rings.length)) frame = requestAnimationFrame(tick);
     }
     function wake() {
       if (!frame) { last = performance.now(); owed = STEP; frame = requestAnimationFrame(tick); }
@@ -272,17 +287,16 @@
     // ---- left alone for a bit, it wanders around the empty parts of the screen ----
     const BORED = 4000;     // ms without any input before it sets off
     let wanderAt = performance.now() + BORED, wandering = false;
-    // the visitor is back: finish wandering and wait again
+    // the visitor did something: stop wandering and wait again
     function awake() {
       wanderAt = performance.now() + BORED;
       if (!wandering) return;
       wandering = false;
       r.pace = PACE;
       r.stale = false; r.path = null;
-      on = [];              // so the pointer counts as arriving afresh wherever it is
     }
     function wander() {
-      if (document.hidden || performance.now() < wanderAt || r.path || r.stale) return;
+      if (document.hidden || performance.now() < wanderAt || errand || r.path || r.stale) return;
       if (document.querySelector(".clip.playing")) return;    // don't distract from a video
       findBoxes(); buildGrid();
       const spots = [];
@@ -296,39 +310,87 @@
       wandering = true;
       r.pace = STROLL;
       pointer = { x: grid.x(spot), y: grid.y(spot) };
-      stop = 0;
       r.stale = true; r.retries = 0;
       wake();
     }
     setInterval(wander, 100);
-    // pointer moves are handled in go()
     ["scroll", "keydown"].forEach((type) => addEventListener(type, awake, { passive: true }));
 
-    const go = (e) => {
-      if (offTitle || performance.now() - boxesAt > 250) { offTitle = false; findBoxes(); }
-      const x = e.clientX, y = e.clientY + scrollY;
-      const now = boxes.filter((b) => x > b[0] && x < b[2] && y > b[1] && y < b[3]);
-      // the clock starts when the pointer leaves empty space, and only empty space resets it:
-      // follow for LIMIT, stand still for REST, then wander until the pointer is back in the open
-      if (!now.length) { awake(); deadline = Infinity; }
-      else if (!on.length) {
-        awake();
-        deadline = performance.now() + LIMIT;
-        wanderAt = deadline + REST;
+    // ---- clicking something sends the robot over to open it ----
+    const ring = (x, y, size, time, wait = 0) => rings.push({ x, y, size, time, at: performance.now() + wait });
+    const PATIENCE = 2500;  // ms before the thing opens anyway, wherever the robot has got to
+    let opening = false;    // true while the robot does the click itself
+
+    // it parks beside the thing, never on it, and turns to face it before opening it
+    function face() {
+      let turn = Math.atan2(errand.y - r.y, errand.x - r.x) - r.t;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      r.t += clamp(turn * 0.3, -0.25, 0.25);
+      return Math.abs(turn) > 0.08;
+    }
+    // called when the robot has stopped. Returns true if there is still something to do
+    function arrive() {
+      if (errand.facing) { open(); return false; }
+      errand.facing = true;
+      rush = 1;
+      return true;
+    }
+    function open() {
+      if (!errand) return;
+      const { el, x, y, timer } = errand;
+      clearTimeout(timer);
+      errand = null;
+      r.halt();
+      ring(x, y, 46, 420); ring(x, y, 80, 520, 60);
+      wake();
+      wanderAt = performance.now() + BORED;
+      // the next page opens out of this spot: see transition.js
+      if (el.href && el.origin === location.origin && el.pathname !== location.pathname) {
+        try { sessionStorage.setItem("open", JSON.stringify([x, y - scrollY, Date.now()])); } catch (e) { /* storage is off */ }
       }
-      on = now;
-      if (performance.now() >= deadline) return;
+      setTimeout(() => {
+        opening = true;
+        el.click();
+        opening = false;
+      }, 100);
+    }
+
+    addEventListener("click", (e) => {
+      // keyboard clicks (detail 0) and new-tab clicks work straight away
+      if (opening || e.detail === 0 || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      const el = e.target.closest("a[href], button");
+      // the simulator, the planning demo and a playing video need to answer at once
+      if (!(el && el.matches("a")) && e.target.closest("#bench, #plan, .clip.playing, input, label")) return;
+      if (!el && String(getSelection())) return;      // selecting text, not clicking
+      if (el) { e.preventDefault(); e.stopImmediatePropagation(); }
+      if (errand) {
+        // clicked again on the way there: don't make them wait
+        if (errand.el === el) { open(); return; }
+        clearTimeout(errand.timer);
+      }
+      awake();
+      offTitle = false;
+      const x = e.clientX, y = e.clientY + scrollY;
+      errand = null;
+      if (el) {
+        errand = { el, x, y, timer: setTimeout(open, PATIENCE) };
+      }
+      ring(x, y, 22, 380);
+      findBoxes();
       pointer = { x, y };
-      // go right up to the edge of an element, and right to the pointer inside the title
-      stop = now.length || e.target.closest("h1") ? 0 : STOP;
       r.stale = true; r.retries = 0;
       wake();
-    };
+    }, true);
+    // back to a page the browser kept: forget what was going on when it was left
+    addEventListener("pageshow", (e) => {
+      if (!e.persisted) return;
+      if (errand) clearTimeout(errand.timer);
+      errand = null; rings = []; r.halt(); r.stale = false;
+      awake(); draw();
+    });
 
-    // capture, so nothing on the page can keep these from arriving
-    addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") go(e); }, { passive: true, capture: true });
-    // scrolling leaves the robot behind on its part of the page until the pointer next moves
-    addEventListener("scroll", () => { r.stale = false; on = []; wake(); }, { passive: true });
+    // scrolling leaves the robot behind on its part of the page
+    addEventListener("scroll", () => { if (!errand) r.stale = false; wake(); }, { passive: true });
 
     function size() {
       const ratio = window.devicePixelRatio || 1;
@@ -363,7 +425,7 @@
     } else {
       const floor = document.querySelector(".hero").getBoundingClientRect().bottom - 30;
       place(-SIDE, floor + scrollY);
-      pointer = { x: width * 0.72, y: floor + scrollY }; stop = 0; r.stale = true;
+      pointer = { x: width * 0.72, y: floor + scrollY }; r.stale = true;
     }
     draw(); wake();
   }
@@ -416,7 +478,7 @@
   root.classList.add("motion");
   reveals();
   drivers();
-  if (finePointer) follower();       // there is no pointer to follow on a phone
+  if (finePointer) follower();       // phones open things straight away
   // the heading font has to be loaded before it can be sampled
   document.fonts.load('700 100px "Hanken Grotesk"', "Kenny Shi").then(header, header);
 })();

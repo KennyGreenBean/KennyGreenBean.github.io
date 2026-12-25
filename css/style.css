@@ -264,7 +264,8 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
   .motion figure:hover img{transform:translateY(-6px)}
 }
 @media (prefers-reduced-motion:no-preference){
-  /* changing page: the content slides the way you moved along the menu, while
+  /* changing page: when the robot opened the link, the new page opens out of that spot.
+     Otherwise (back button, keyboard) the content slides the way you moved along the menu, while
      the menu and the robot stay put and the underline glides to the new page */
   @view-transition{navigation:auto}
   .menu{view-transition-name:menu}
@@ -276,6 +277,10 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
   ::view-transition{background:var(--bg);pointer-events:none}
   ::view-transition-old(root){animation:page-out .22s ease-in both}
   ::view-transition-new(root){animation:page-in .45s .12s cubic-bezier(.22,1,.36,1) both}
+  html[data-go=open]::view-transition-old(root){animation:page-behind .7s ease-out both;mix-blend-mode:normal}
+  html[data-go=open]::view-transition-new(root){animation:page-open .7s cubic-bezier(.6,0,.25,1) both;mix-blend-mode:normal}
+  @keyframes page-behind{to{opacity:.25;transform:scale(.96)}}
+  @keyframes page-open{from{clip-path:circle(0 at var(--open-x) var(--open-y))}to{clip-path:circle(150vmax at var(--open-x) var(--open-y))}}
   ::view-transition-group(underline){animation-duration:.45s;animation-timing-function:cubic-bezier(.22,1,.36,1)}
   .enter main{animation:page-in .45s cubic-bezier(.22,1,.36,1)}
   @keyframes page-out{to{opacity:0;transform:translateX(var(--to))}}

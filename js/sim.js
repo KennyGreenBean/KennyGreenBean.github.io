@@ -4,7 +4,8 @@
   const E = window.EKF;
   const $ = (id) => document.getElementById(id);
   const map = $("map"), zoom = $("zoom");
-  const sliders = ["gx", "gy", "gh", "nd", "na", "ni", "nw"].map($);
+  const sliders = ["gx", "gy", "gh", "nd", "na", "ni", "nw", "sx", "sy", "sd", "sw", "sr"].map($);
+  const MAX_SENSORS = 6;
   const css = getComputedStyle(document.documentElement);
   const color = (name) => css.getPropertyValue("--" + name).trim();
   const INK = color("truth"), MUTED = color("muted"), GRID = color("grid");
@@ -16,7 +17,9 @@
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-  const sensors = E.defaultSensors();
+  const sensors = E.defaultSensors();                 // "Add sensor" puts more on the end
+  const boxes = [$("front"), $("rear")];              // one tick box per sensor, in the same order
+  let adding = false;                                 // is the "add sensor" form open?
   const start = { x: E.TRUE_POSE[0], y: E.TRUE_POSE[1] };
   const held = new Set();                             // directions being pressed
   let sim = null, frame = 0, last = 0, awakeUntil = 0, tableAt = 0, inView = true;
@@ -26,8 +29,12 @@
 
   function useNoiseSliders() {
     // both the simulation and the EKF read these
-    sensors.forEach((s) => { s.rangeNoise = value("nd"); s.bearingNoise = E.rad(value("na")); });
+    sensors.forEach((s) => {
+      if (s.rangeNoise !== null) s.rangeNoise = value("nd");
+      if (s.bearingNoise !== null) s.bearingNoise = E.rad(value("na"));
+    });
   }
+  const enabledSensors = () => boxes.map((box) => box.checked);
 
   function restart() {
     const truth = [clamp(start.x, -E.MAP_LIMIT[0], E.MAP_LIMIT[0]),
@@ -45,7 +52,7 @@
     const turn = held.has("left") - held.has("right");
     useNoiseSliders();
     sim.step(forward * DRIVE_SPEED, turn * TURN_SPEED, dt, value("nw"),
-      [$("front").checked, $("rear").checked], $("imu").checked ? E.rad(value("ni")) : null);
+      enabledSensors(), $("imu").checked ? E.rad(value("ni")) : null);
   }
 
   // runs while the robot is driven and for a moment after, then rests
@@ -95,7 +102,7 @@
 
     // view cones, and lines to the landmarks each sensor saw
     const { truth, readings, estimates, trails } = sim;
-    const enabled = [$("front").checked, $("rear").checked];
+    const enabled = enabledSensors();
     const body = E.makeTransform(...truth);
     const spots = sensors.map((s) => E.transformPoint(body, [s.x, s.y]));
     sensors.forEach((s, i) => {
@@ -109,6 +116,22 @@
     });
     g.strokeStyle = "rgba(255,255,255,.5)";
     readings.forEach(([i, j]) => { if (enabled[i]) line(...spots[i], ...E.LANDMARKS[j]); });
+
+    // outline of what the sensor being added would see
+    if (adding) {
+      const s = newSensor(), facing = -(truth[2] + s.theta);
+      const [sx, sy] = E.transformPoint(body, [s.x, s.y]);
+      g.fillStyle = g.strokeStyle = COLORS.ekf;
+      g.lineWidth = 1.5; g.setLineDash([6, 4]);
+      g.beginPath();
+      g.moveTo(X(sx), Y(sy));
+      g.arc(X(sx), Y(sy), s.maxRange * k, facing - s.fov / 2, facing + s.fov / 2);
+      g.closePath();
+      g.globalAlpha = 0.12; g.fill();
+      g.globalAlpha = 1; g.stroke();
+      g.setLineDash([]);
+      g.fillRect(X(sx) - 3, Y(sy) - 3, 6, 6);
+    }
 
     // landmarks
     const size = clamp(0.24 * k, 5, 14);
@@ -240,6 +263,64 @@
     });
   });
 
+  // ---------- adding a sensor ----------
+  // named after the way it points, e.g. "Left sensor" or "45° right sensor"
+  function sensorName(degrees) {
+    const names = { 0: "front", 90: "left", "-90": "right", 180: "rear", "-180": "rear" };
+    const name = names[degrees] || `${Math.abs(degrees)}° ${degrees > 0 ? "left" : "right"}`;
+    const taken = new Set(sensors.map((s) => s.name));
+    if (!taken.has(name)) return name;
+    let n = 2;
+    while (taken.has(`${name} ${n}`)) n++;
+    return `${name} ${n}`;
+  }
+
+  // the sensor described by the form
+  function newSensor() {
+    const kind = document.querySelector("input[name=kind]:checked").value;
+    return { name: sensorName(value("sd")), x: value("sx"), y: value("sy"), theta: E.rad(value("sd")),
+      rangeNoise: kind === "angle" ? null : value("nd"),
+      bearingNoise: kind === "distance" ? null : E.rad(value("na")),
+      maxRange: value("sr"), fov: E.rad(value("sw")) };
+  }
+
+  // the form takes the place of the other controls while it's open
+  function showForm(open) {
+    adding = open;
+    document.querySelectorAll(".sensor-form").forEach((el) => { el.hidden = !open; });
+    document.querySelectorAll(".main-controls").forEach((el) => { el.hidden = open; });
+    const full = sensors.length >= MAX_SENSORS;
+    $("add-sensor").setAttribute("aria-disabled", full);
+    $("add-sensor").textContent = full ? "No room for more" : "Add sensor";
+    draw();
+  }
+
+  function addSensor() {
+    const sensor = newSensor();
+    const label = document.createElement("label"), box = document.createElement("input");
+    label.className = "check added";
+    box.type = "checkbox";
+    box.checked = true;
+    box.addEventListener("change", wake);
+    label.append(box, ` ${sensor.name[0].toUpperCase()}${sensor.name.slice(1)} sensor`);
+    $("imu").closest("label").before(label);
+    sensors.push(sensor);
+    boxes.push(box);
+  }
+
+  function removeAddedSensors() {
+    sensors.length = boxes.length = 2;
+    document.querySelectorAll(".check.added").forEach((el) => el.remove());
+  }
+
+  $("add-sensor").addEventListener("click", () => {
+    if (sensors.length >= MAX_SENSORS) return;
+    showForm(true);
+    $("sx").focus({ preventScroll: true });
+  });
+  $("sensor-add").addEventListener("click", () => { addSensor(); showForm(false); $("add-sensor").focus({ preventScroll: true }); wake(); });
+  $("sensor-cancel").addEventListener("click", () => { showForm(false); $("add-sensor").focus({ preventScroll: true }); });
+
   // ---------- controls ----------
   // a click, or a tap that didn't turn into a scroll, starts the drive somewhere else
   map.addEventListener("click", (e) => {
@@ -252,15 +333,19 @@
   sliders.forEach((s) => s.addEventListener("input", () => {
     writeSliders();
     // the guess only matters at the start of a drive
-    if (["gx", "gy", "gh"].includes(s.id)) restart(); else wake();
+    if (["gx", "gy", "gh"].includes(s.id)) restart();
+    else if (adding) draw();
+    else wake();
   }));
   ["front", "rear", "imu"].forEach((id) => $(id).addEventListener("change", wake));
   $("restart").addEventListener("click", restart);
   $("reset-all").addEventListener("click", () => {
     $("controls").reset();
     start.x = E.TRUE_POSE[0]; start.y = E.TRUE_POSE[1];
+    removeAddedSensors();
     writeSliders();
     restart();
+    showForm(false);
   });
 
   new IntersectionObserver(([entry]) => {

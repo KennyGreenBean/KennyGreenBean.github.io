@@ -30,7 +30,7 @@ np.random = types.SimpleNamespace(normal=normal, seed=rng.seed)
 
 from drive import DriveSim
 from ekf import correct, correct_heading, measurement_jacobian, predict
-from sensors import SENSORS
+from sensors import SENSORS, Sensor
 from sensors_only import locate_without_guess
 from simulate import LANDMARKS, expected_reading, take_readings
 
@@ -78,8 +78,15 @@ for n in range(200):
 
 # whole drives: random steering, with sensors switching on and off along the way
 drives = []
-for n in range(20):
-    noise, truth = random_noise(n), random_pose()
+for n in range(24):
+    del SENSORS[2:]
+    for k in range(n % 5):      # up to 4 added sensors, like main.py's "Add sensor"
+        SENSORS.append(Sensor(f"added {k}", x=rng.uniform(-0.4, 0.4), y=rng.uniform(-0.4, 0.4),
+                              theta=rng.uniform(-np.pi, np.pi), range_noise=0.2, bearing_noise=0.05,
+                              max_range=rng.uniform(1, 15),
+                              fov=float(np.radians(rng.choice([10, 90, 200, 360])))))
+    random_noise(n)
+    truth = random_pose()
     guess = truth + [rng.uniform(-1, 1), rng.uniform(-1, 1), np.radians(rng.uniform(-20, 20))]
     drawn.clear()
     sim = DriveSim(truth, guess, START)
@@ -87,7 +94,7 @@ for n in range(20):
     for _ in range(12):
         leg = [rng.choice([2.0, 2.0, 2.0, 0.0, -2.0]), rng.choice([0.0, 1.0, -1.0]) * float(np.radians(100)),
                rng.uniform(0.008, 0.05), rng.choice([0.0, 0.05, 0.3]),
-               [rng.random() < 0.8, rng.random() < 0.8],
+               [rng.random() < 0.8 for _ in SENSORS],
                float(np.radians(rng.uniform(1, 30))) if rng.random() < 0.7 else None]
         legs.append(leg)
         for _ in range(25):
@@ -96,7 +103,9 @@ for n in range(20):
                     "seen": [[r[0], r[1]] for r in sim.readings],
                     "trails": [len(t) for t in sim.trails.values()],
                     **{name: list(sim.estimates[name]) for name in sim.estimates}})
-    drives.append(plain({"noise": noise, "truth": truth, "guess": guess, "legs": legs,
+    sensors = [{"x": s.x, "y": s.y, "theta": s.theta, "rangeNoise": s.range_noise,
+                "bearingNoise": s.bearing_noise, "maxRange": s.max_range, "fov": s.fov} for s in SENSORS]
+    drives.append(plain({"sensors": sensors, "truth": truth, "guess": guess, "legs": legs,
                          "drawn": list(drawn), "log": log}))
 
 out = pathlib.Path(__file__).with_name("cases.json")

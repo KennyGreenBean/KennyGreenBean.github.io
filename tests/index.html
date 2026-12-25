@@ -52,7 +52,7 @@
   let count = 0, metres = 0;
   drives.forEach((c, n) => {
     let used = 0;
-    const sim = new EKF.DriveSim(c.truth, c.guess, EKF.START_UNCERTAINTY, withNoise(c.noise), () => c.drawn[used++]);
+    const sim = new EKF.DriveSim(c.truth, c.guess, EKF.START_UNCERTAINTY, c.sensors, () => c.drawn[used++]);
     c.legs.forEach((leg, k) => {
       for (let i = 0; i < 25; i++) { sim.step(...leg); count++; }
       const want = c.log[k], where = `drive ${n}, leg ${k}`;

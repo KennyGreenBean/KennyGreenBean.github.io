@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kenny Shi | Robotics projects</title>
+<meta name="description" content="Kenny Shi, first-year Engineering Science student at the University of Toronto, working on how robots figure out where they are.">
+<meta property="og:title" content="Kenny Shi | Robotics projects">
+<meta property="og:description" content="A live 2D localization simulator, rover localization, VEX robots and personal projects.">
+<meta name="theme-color" content="#4c4e51">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to projects</a>
+
+<header class="top wrap">
+  <h1>Kenny Shi</h1>
+  <div class="intro">
+    <p>First-year Engineering Science student at the University of Toronto, working on how robots figure out where they are.</p>
+    <nav aria-label="Contact links">
+      <ul class="links">
+        <li><a href="https://github.com/KennyGreenBean">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/kennyminyishi/">LinkedIn</a></li>
+        <li><a href="mailto:kenny.shi@mail.utoronto.ca">kenny.shi@mail.utoronto.ca</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="wrap sim" aria-labelledby="sim-title">
+  <div class="sim-head">
+    <h2 id="sim-title">2D localization simulator</h2>
+    <p>The robot can't see its true pose. It starts with a rough guess, then uses noisy distance and angle readings to known landmarks. I wrote an extended Kalman filter (EKF) that combines the two. <span class="mouse-only">Click the field to move the robot, and drag to turn it.</span><span class="touch-only">Tap the field to move the robot, and turn it with the heading slider.</span></p>
+  </div>
+
+  <noscript><p class="note">The simulator needs JavaScript. The Python version is <a href="https://github.com/KennyGreenBean/2d-robot-sim">on GitHub</a>.</p></noscript>
+
+  <div class="bench" id="bench">
+    <div class="field">
+      <div class="checker" aria-hidden="true"></div>
+      <canvas id="map" tabindex="0" role="application" aria-label="Field map with the robot and 10 landmarks" aria-describedby="map-help"></canvas>
+    </div>
+    <p id="map-help" class="keys">Keyboard: focus the field, then use the arrow keys to move and Shift with left or right to turn.</p>
+
+    <div class="stepper" role="group" aria-label="Step through the readings">
+      <div class="buttons">
+        <button type="button" id="step-start">Start from the guess</button>
+        <button type="button" id="step-back">Back</button>
+        <button type="button" id="step-next" class="main">Next reading</button>
+        <button type="button" id="step-all">Use all</button>
+      </div>
+      <p id="step-text" aria-live="polite"></p>
+    </div>
+
+    <div class="closeup">
+      <h3>Close-up, 4 m wide</h3>
+      <canvas id="zoom" role="img" aria-label="Close-up of the true pose, guess and estimates. The table gives the same errors as numbers."></canvas>
+    </div>
+
+    <div class="results">
+      <table>
+        <caption>Error against the true pose</caption>
+        <thead><tr><th scope="col">Pose</th><th scope="col">Position</th><th scope="col">Heading</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><i class="key truth"></i>True pose</th><td>0</td><td>0</td></tr>
+          <tr><th scope="row"><i class="key guess"></i>Starting guess</th><td id="guess-pos"></td><td id="guess-head"></td></tr>
+          <tr><th scope="row"><i class="key solo"></i>Sensors only</th><td id="solo-pos"></td><td id="solo-head"></td></tr>
+          <tr><th scope="row"><i class="key ekf"></i>EKF</th><td id="ekf-pos"></td><td id="ekf-head"></td></tr>
+        </tbody>
+      </table>
+      <p class="small">Dotted ellipses are the 95% regions: where each method thinks the robot is, with 95% confidence.</p>
+    </div>
+
+    <form class="controls" id="controls" autocomplete="off">
+      <fieldset>
+        <legend>Robot</legend>
+        <label for="heading">Heading <output for="heading"></output></label>
+        <input type="range" id="heading" min="-180" max="180" step="1" value="40" data-unit="°">
+        <label class="check"><input type="checkbox" id="front" checked> Front sensor</label>
+        <label class="check"><input type="checkbox" id="rear" checked> Rear sensor</label>
+      </fieldset>
+      <fieldset>
+        <legend>Guess error</legend>
+        <label for="gx">x <output for="gx"></output></label>
+        <input type="range" id="gx" min="-1.5" max="1.5" step="0.05" value="0.5" data-unit=" m" data-digits="2">
+        <label for="gy">y <output for="gy"></output></label>
+        <input type="range" id="gy" min="-1.5" max="1.5" step="0.05" value="-0.3" data-unit=" m" data-digits="2">
+        <label for="gh">Heading <output for="gh"></output></label>
+        <input type="range" id="gh" min="-45" max="45" step="1" value="10" data-unit="°">
+      </fieldset>
+      <fieldset>
+        <legend>Sensor noise</legend>
+        <label for="nd">Distance <output for="nd"></output></label>
+        <input type="range" id="nd" min="0.01" max="1" step="0.01" value="0.2" data-unit=" m" data-digits="2">
+        <label for="na">Angle <output for="na"></output></label>
+        <input type="range" id="na" min="0.1" max="20" step="0.1" value="3" data-unit="°" data-digits="1">
+      </fieldset>
+      <div class="buttons run">
+        <button type="button" id="noise">New noise</button>
+        <button type="button" id="trials">Run 200 trials</button>
+        <button type="button" id="reset-all">Reset</button>
+      </div>
+    </form>
+
+    <div class="trials" id="trials-out" aria-live="polite"></div>
+  </div>
+
+  <div class="about-sim">
+    <p>I built the simulator from scratch in Python with NumPy. This page runs a JavaScript port of it, checked against the Python version.</p>
+    <p>It is a snapshot EKF: it has the correct step but no predict step yet, so the robot stands still while it works out where it is.</p>
+    <p>At the default noise, the EKF and the sensors-only estimate are close. Turn the distance noise up and run 200 trials to see when the starting guess helps.</p>
+    <p><a href="https://github.com/KennyGreenBean/2d-robot-sim">Python source on GitHub</a></p>
+  </div>
+</section>
+
+<div class="checker" aria-hidden="true"></div>
+
+<section class="wrap" aria-labelledby="robotics-title">
+  <h2 id="robotics-title" class="tape">Robotics</h2>
+
+  <article class="panel rsx">
+    <div class="copy">
+      <h3>Rover localization</h3>
+      <p class="when">Robotics for Space Exploration (RSX), since September 2026. In progress.</p>
+      <p>RSX is U of T's rover team, and it competes in the University Rover Challenge. I'm on the Localization and Mapping subteam.</p>
+      <p>I'm working on the frame transforms between <code>base_link</code> and <code>world</code>, so odometry and GPS share one frame. I'm also building a Kalman filter in ROS 2 that fuses GPS and odometry to correct drift.</p>
+    </div>
+    <svg class="frames" viewBox="0 0 420 260" role="img" aria-label="Diagram: a transform links the world frame to the rover's base_link frame.">
+      <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#fff"/></marker></defs>
+      <g fill="none" stroke="#fff" stroke-width="4">
+        <path d="M60 210v-90" marker-end="url(#tip)"/><path d="M60 210h90" marker-end="url(#tip)"/>
+        <path d="M78 194Q150 90 268 102" stroke-width="3" stroke-dasharray="4 8" marker-end="url(#tip)"/>
+        <g transform="translate(300 110) rotate(-28)"><rect x="-38" y="-26" width="76" height="52" stroke-width="3"/><path d="M-30-34h20M10-34h20M-30 34h20M10 34h20" stroke-width="9"/><path d="M0 0h84" marker-end="url(#tip)"/><path d="M0 0v-74" marker-end="url(#tip)"/></g>
+      </g>
+      <g fill="#fff"><circle cx="60" cy="210" r="6"/><circle cx="300" cy="110" r="6"/><text x="40" y="244">world</text><text x="270" y="190">base_link</text></g>
+    </svg>
+  </article>
+
+  <div class="vex-intro">
+    <h3>VEX robots</h3>
+    <p>Seven seasons as team captain, 20+ robots, 50+ awards, and six World Championship qualifications in a row. <a href="https://github.com/KennyGreenBean/VEX-Robotics">Robot code on GitHub</a></p>
+  </div>
+
+  <article class="panel push">
+    <div class="copy">
+      <p class="plate"><span class="sr">Team </span>8433W</p>
+      <h4>Push Back</h4>
+      <p class="when">2025-26</p>
+      <p>The code is C++ with PROS and LemLib. The robot tracks its position with tracking wheels and an inertial sensor, and drives with PID.</p>
+      <p>Distance sensors measure off the field walls to correct drift.</p>
+    </div>
+    <div class="row">
+      <figure style="--ar:1.333"><img src="img/push-back-gen-1.jpg" width="1400" height="1050" loading="lazy" alt="Low metal robot with an angled intake on top, standing on grey field tiles in front of a yellow goal."><figcaption>Gen 1</figcaption></figure>
+      <figure style="--ar:1.333"><img src="img/push-back-gen-2.jpg" width="1400" height="1050" loading="lazy" alt="Taller robot with curved white guides and two blue 8433W number plates, sitting on a storage bin."><figcaption>Gen 2</figcaption></figure>
+    </div>
+    <div class="clips">
+      <video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-1-poster.jpg" src="video/push-back-1.mp4" aria-label="Clip 1: the robot drives along the field wall and scores blocks in a long goal. No sound."></video>
+      <video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-2-poster.jpg" src="video/push-back-2.mp4" aria-label="Clip 2: the robot seen from above, moving between a loader, a long goal and the centre goal. No sound."></video>
+      <video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-3-poster.jpg" src="video/push-back-3.mp4" aria-label="Clip 3: the robot leaves its corner, collects blocks and scores in a long goal. No sound."></video>
+      <video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-4-poster.jpg" src="video/push-back-4.mp4" aria-label="Clip 4: the robot visits the centre goal, a loader and a long goal. No sound."></video>
+    </div>
+  </article>
+
+  <article class="panel stakes">
+    <div class="copy">
+      <p class="plate"><span class="sr">Team </span>8433W</p>
+      <h4>High Stakes</h4>
+      <p class="when">2024-25</p>
+    </div>
+    <div class="row">
+      <figure style="--ar:.613"><img src="img/high-stakes-gen-1.jpg" width="361" height="589" loading="lazy" alt="Robot with a long metal arm raised high above its base."><figcaption>Gen 1</figcaption></figure>
+      <figure style="--ar:1"><img src="img/high-stakes-gen-2.jpg" width="381" height="381" loading="lazy" alt="Compact robot with red sprockets, a chain conveyor and a blue 8433W number plate."><figcaption>Gen 2</figcaption></figure>
+    </div>
+  </article>
+
+  <article class="panel under">
+    <div class="copy">
+      <p class="plate"><span class="sr">Team </span>2084K</p>
+      <h4>Over Under</h4>
+      <p class="when">2023-24</p>
+      <p>We won the Excellence Award at the 2024 Ontario Provincial Championship and peaked at 17th in the world.</p>
+      <p>I also competed in VEX AI with team 2055A. We were the 2024 Robot Skills World Champions.</p>
+      <h5>Watch on YouTube</h5>
+      <ul class="watch">
+        <li><a href="https://www.youtube.com/watch?v=_hJa_IavqeA">Worlds reveal</a></li>
+        <li><a href="https://www.youtube.com/watch?v=wzn0cZ3-ziA">Canadian Open reveal</a></li>
+        <li><a href="https://www.youtube.com/watch?v=gU7DcNZxoAU">Autonomous routines</a></li>
+        <li><a href="https://www.youtube.com/watch?v=_i8NZQm4rMc">Driver skills, 179 points</a></li>
+      </ul>
+    </div>
+    <div class="rows">
+      <div class="row">
+        <figure style="--ar:1.03"><img src="img/over-under-gen-1.jpg" width="649" height="630" loading="lazy" alt="Open metal robot with white intake wheels at the front, with green and red triballs behind it."><figcaption>Gen 1</figcaption></figure>
+        <figure style="--ar:1.229"><img src="img/over-under-gen-2.jpg" width="693" height="564" loading="lazy" alt="Robot with a tall blue frame parked beside the black field barrier."><figcaption>Gen 2</figcaption></figure>
+      </div>
+      <div class="row">
+        <figure style="--ar:1.333"><img src="img/over-under-gen-3.jpg" width="1400" height="1050" loading="lazy" alt="Boxy robot with blue rails, a red air tank and a blue 2084K number plate."><figcaption>Gen 3</figcaption></figure>
+        <figure style="--ar:1.333"><img src="img/over-under-gen-4.jpg" width="1400" height="1050" loading="lazy" alt="Low robot with blue rails, white side skids and two blue number plates reading 2084K."><figcaption>Gen 4</figcaption></figure>
+      </div>
+      <div class="row">
+        <figure style="--ar:1.487"><img src="img/provincial-excellence-2024.jpg" width="1056" height="710" loading="lazy" alt="Six people on a stage with a trophy, a robot and the 2024 Ontario Provincial Championship Excellence Award banner."><figcaption>Excellence Award, 2024 Ontario Provincial Championship</figcaption></figure>
+        <figure style="--ar:1.333"><img src="img/vex-ai-2024.jpg" width="1400" height="1050" loading="lazy" alt="Two robots with 2055A plates and two trophies on a 2024 VEX AI Robot Skills World Champion banner."><figcaption>VEX AI Robot Skills World Champions, 2024</figcaption></figure>
+      </div>
+    </div>
+  </article>
+
+  <article class="panel spin">
+    <div class="copy">
+      <h4>Spin Up</h4>
+      <p class="when">2022-23</p>
+    </div>
+    <div class="row">
+      <figure style="--ar:1.386"><img src="img/spin-up-gen-1.jpg" width="898" height="648" loading="lazy" alt="Robot with a silver air tank, green gears and a large white wheel at the top."><figcaption>Gen 1</figcaption></figure>
+      <figure style="--ar:1.333"><img src="img/spin-up-gen-3.jpg" width="1400" height="1050" loading="lazy" alt="Robot with black side panels and bundles of purple string along the top."><figcaption>Gen 3</figcaption></figure>
+    </div>
+  </article>
+</section>
+
+<div class="checker" aria-hidden="true"></div>
+
+<section class="wrap" aria-labelledby="personal-title">
+  <h2 id="personal-title" class="tape">Personal projects</h2>
+  <div class="personal">
+    <article class="panel jarvis">
+      <div class="copy">
+        <h3>J.A.R.V.I.S. Where Is My Stuff?</h3>
+        <p class="when">Hack or Treat hackathon, November 2026</p>
+      </div>
+      <div class="copy">
+        <p>Our team built a voice assistant that finds lost items. It takes camera snapshots, captions them and keeps a log.</p>
+        <p>I built the vision module. It uses Claude models to caption frames, tell the user's belongings from other people's, and search the log for where an item was last seen.</p>
+        <ul class="links"><li><a href="https://github.com/vinyx1/JARVISWIMS">Code</a></li><li><a href="https://devpost.com/software/jarvis-where-is-my-stuff">Devpost</a></li></ul>
+      </div>
+    </article>
+    <article class="panel warrig">
+      <div class="copy">
+        <h3>Warrig X2</h3>
+        <p class="when">2026</p>
+        <p>An electric car my school team built for the University of Waterloo EV Challenge. I was on the mechanical subteam.</p>
+      </div>
+    </article>
+    <article class="panel plant">
+      <div class="copy">
+        <h3>Arduino plant waterer</h3>
+        <p>An automatic watering system I built for a family member.</p>
+      </div>
+    </article>
+  </div>
+</section>
+</main>
+
+<div class="checker" aria-hidden="true"></div>
+<footer class="wrap foot">
+  <p>Kenny Shi</p>
+  <ul class="links">
+    <li><a href="https://github.com/KennyGreenBean">GitHub</a></li>
+    <li><a href="https://www.linkedin.com/in/kennyminyishi/">LinkedIn</a></li>
+    <li><a href="mailto:kenny.shi@mail.utoronto.ca">kenny.shi@mail.utoronto.ca</a></li>
+  </ul>
+</footer>
+
+<script src="js/ekf.js"></script>
+<script src="js/sim.js"></script>
+</body>
+</html>

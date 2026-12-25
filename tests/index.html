@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EKF port test</title>
+<style>body{font:16px/1.5 system-ui;margin:2rem}pre{overflow-x:auto}</style>
+<h1>JavaScript port vs Python</h1>
+<pre id="out">Running...</pre>
+<script src="../js/ekf.js"></script>
+<script>
+(async () => {
+  const cases = await (await fetch("cases.json")).json();
+  const worst = {}, limits = {};
+  const failures = [];
+  // absolute gap for small numbers, relative gap for big ones
+  const gap = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a), Math.abs(b));
+  function check(name, got, want, limit, n, angles = []) {
+    got = got.flat(); want = want.flat();
+    let g = got.length === want.length ? 0 : Infinity;
+    want.forEach((w, k) => {
+      if (w === null || got[k] === null) { if (w !== got[k]) g = Infinity; return; }
+      const d = angles.includes(k) ? Math.abs(EKF.wrapAngle(got[k] - w)) : gap(got[k], w);
+      g = Math.max(g, Number.isFinite(d) ? d : Infinity);
+    });
+    worst[name] = Math.max(worst[name] || 0, g);
+    limits[name] = limit;
+    if (!(g <= limit)) failures.push(`case ${n}: ${name} differs by ${g}`);
+  }
+  let readings = 0, same = 0, unlocated = 0;
+  cases.forEach((c, n) => {
+    const sensors = EKF.defaultSensors();
+    sensors.forEach((s, i) => { [s.rangeNoise, s.bearingNoise] = c.noise[i]; });
+    readings += c.readings.length;
+    const lm = EKF.LANDMARKS[n % 10], sn = sensors[n % 2];
+    check("expected reading", EKF.expectedReading(c.guess, lm, sn), c.expected, 1e-11, n, [1]);
+    check("jacobian", EKF.measurementJacobian(c.guess, lm, sn), c.jacobian, 1e-11, n);
+    check("noise-free readings", EKF.takeReadings(c.truth, sensors), c.clean, 1e-11, n);
+    const [p, P] = EKF.correct(c.guess, EKF.START_UNCERTAINTY, c.readings, sensors);
+    check("EKF pose", p, c.ekf.pose, 1e-9, n, [2]);
+    check("EKF covariance", P, c.ekf.cov, 1e-9, n);
+    const [q, Q] = EKF.locateWithoutGuess(c.readings, sensors);
+    check("sensors-only pose", q, c.sensors_only.pose, 1e-9, n, [2]);
+    // Python gets this covariance by nudging each reading 1e-6 and dividing by
+    // 1e-6, which magnifies rounding error about a million times
+    check("sensors-only covariance", Q, c.sensors_only.cov, 1e-6, n);
+    if (!c.sensors_only.located) unlocated++;
+    if (EKF.pinnedDown(P) === c.ekf.located && EKF.pinnedDown(Q) === c.sensors_only.located) same++;
+    else failures.push(`case ${n}: "located" flag differs`);
+  });
+  const lines = [`${cases.length} random cases, ${readings} readings (${unlocated} cases where sensors only can't locate)`, "",
+    "quantity".padEnd(26) + "largest gap".padEnd(14) + "limit"];
+  for (const k in worst) lines.push(k.padEnd(26) + worst[k].toExponential(1).padEnd(14) + limits[k].toExponential(0));
+  lines.push(`"located" flag agrees`.padEnd(26) + `${same}/${cases.length}`, "",
+    failures.length ? `FAIL (${failures.length})\n` + failures.slice(0, 20).join("\n") : "PASS");
+  document.getElementById("out").textContent = lines.join("\n");
+})().catch((e) => { document.getElementById("out").textContent = "FAIL " + e; });
+</script>
+</html>

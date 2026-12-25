@@ -14,7 +14,12 @@
   const STEP = 1000 / 60;
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-  // ---------- header: page title made of particles ----------
+  // Where the little robot is on the page and how fast it's going. follower() keeps this
+  // up to date and calls robotMoved() so the title's tiles can react.
+  const robot = { x: -1e4, y: -1e4, vx: 0, vy: 0 };
+  let robotMoved = () => {};
+
+  // ---------- header: page title made of tiles that only the robot can knock around ----------
   function header() {
     const hero = document.querySelector(".hero");
     const title = hero.querySelector("h1");
@@ -22,13 +27,14 @@
     const g = canvas.getContext("2d");
     const css = getComputedStyle(root), color = (name) => css.getPropertyValue("--" + name).trim();
     const INK = color("ink"), BLUE = color("accent"), ACCENTS = [BLUE, color("guess"), color("solo"), INK];
-    let width = 0, height = 0, dot = 3, particles = [], pointer = null;
+    let width = 0, height = 0, dot = 3, particles = [], heroTop = 0, parked = 0;
     let frame = 0, last = 0, owed = 0, visible = true;
 
     // sample the real heading, so the particles sit exactly on the text
     function build(scatter) {
       const box = hero.getBoundingClientRect(), ratio = window.devicePixelRatio || 1;
       width = box.width; height = box.height;
+      heroTop = box.top + scrollY;
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       g.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -45,7 +51,6 @@
       s.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
       s.fillText(title.textContent, 0, s.measureText("K").fontBoundingBoxAscent);
       const alpha = s.getImageData(0, 0, w, h).data;
-      const old = particles;
       particles = [];
       for (let y = 0; y < h; y += dot) {
         for (let x = 0; x < w; x += dot) {
@@ -55,37 +60,41 @@
             pull: 0.035 + 0.04 * Math.random(), color: ACCENTS[particles.length % 4] });
         }
       }
-      if (scatter) burst(size * 0.9, 0);
-      else if (!old.length) burst(0, 0);
-    }
-
-    function burst(spread, kick) {
+      if (!scatter) return;
+      // start as a cloud and settle into the title
       for (const p of particles) {
         const a = Math.random() * 2 * Math.PI, r = Math.sqrt(-2 * Math.log(1 - Math.random()));
-        p.x += Math.cos(a) * r * spread;
-        p.y += Math.sin(a) * r * spread * 0.6;
-        p.vx += Math.cos(a) * r * kick;
-        p.vy += Math.sin(a) * r * kick;
+        p.x += Math.cos(a) * r * size * 0.9;
+        p.y += Math.sin(a) * r * size * 0.54;
       }
     }
 
     // returns true while anything is still moving
     function step() {
       let moving = false;
-      const reach = clamp(title.offsetHeight * 0.55, 34, 70);
+      const rx = robot.x, ry = robot.y - heroTop;
+      const reach = clamp(title.offsetHeight * 0.15, 20, 25);
+      const near = rx > -reach && rx < width + reach && ry > -reach && ry < height + reach;
+      parked = robot.vx || robot.vy ? 0 : parked + 1;       // steps since the robot stopped
       for (const p of particles) {
-        if (pointer) {
-          const dx = p.x - pointer.x, dy = p.y - pointer.y, d = Math.hypot(dx, dy);
-          if (d < reach && d > 0) {
-            const push = (1 - d / reach) * 3.2;
-            p.vx += (dx / d) * push; p.vy += (dy / d) * push;
+        let pushed = false;
+        if (near) {
+          const dx = p.x - rx, dy = p.y - ry, d = Math.hypot(dx, dy) || 1;
+          if (d < reach) {
+            // shoved out of the way, and dragged along a little
+            const push = (1 - d / reach) * 7;
+            p.vx += (dx / d) * push + robot.vx * 0.1;
+            p.vy += (dy / d) * push + robot.vy * 0.1;
+            pushed = true;
           }
         }
+        // tiles held aside by a parked robot come to rest instead of trembling
+        if (pushed && parked > 60) { p.vx = p.vy = 0; continue; }
         p.vx = (p.vx + (p.hx - p.x) * p.pull) * 0.82;
         p.vy = (p.vy + (p.hy - p.y) * p.pull) * 0.82;
         p.x += p.vx; p.y += p.vy;
-        if (Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.hx - p.x) + Math.abs(p.hy - p.y) > 0.08) moving = true;
-        else { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; }
+        if (Math.abs(p.vx) + Math.abs(p.vy) > 0.06) moving = true;
+        else if (!pushed && Math.abs(p.hx - p.x) + Math.abs(p.hy - p.y) < 2) { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; }
       }
       return moving;
     }
@@ -115,21 +124,10 @@
       if (!frame && visible) { last = performance.now(); owed = STEP; frame = requestAnimationFrame(tick); }
     }
 
-    const local = (e) => {
-      const box = hero.getBoundingClientRect();
-      return { x: e.clientX - box.left, y: e.clientY - box.top };
+    robotMoved = () => {
+      const y = robot.y - heroTop;
+      if (y > -80 && y < height + 80) wake();
     };
-    hero.addEventListener("pointermove", (e) => {
-      if (e.pointerType !== "mouse") return;
-      pointer = local(e);
-      wake();
-    });
-    hero.addEventListener("pointerleave", () => { pointer = null; wake(); });
-    hero.addEventListener("click", (e) => {
-      if (e.target.closest("a")) return;
-      if (e.target === title) burst(0, 13);
-      wake();
-    });
 
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); }).observe(hero);
 
@@ -174,7 +172,8 @@
     let deadline = Infinity; // when to be parked, once the pointer is on an element
 
     // ---- obstacles: the real extent of text, pictures and controls ----
-    const TEXT = "h1, h2, h3, h4, p, li, legend, label, caption, .label";
+    // not the page title: the robot is allowed to drive through that one
+    const TEXT = "h2, h3, h4, p, li, legend, label, caption, .label";
     const BLOCKS = "img, video, .clip, .card, svg, table, button, input, #map, #zoom, .driver";
     function findBoxes() {
       boxesAt = performance.now();
@@ -282,6 +281,12 @@
       return true;
     }
 
+    // tell the title where the robot is
+    function report(vx, vy) {
+      Object.assign(robot, { x: r.x, y: r.y, vx, vy });
+      robotMoved();
+    }
+
     // ---- driving ----
     function step() {
       if (!path) return false;
@@ -325,6 +330,7 @@
         if (++retries > 2) { path = null; return false; }
         stale = true;
       }
+      report(r.x - x, r.y - y);
       const tail = trail[trail.length - 1];
       if (!tail || Math.hypot(tail[0] - r.x, tail[1] - r.y) > 12) {
         trail.push([r.x, r.y]);
@@ -360,6 +366,7 @@
       owed = Math.min(owed + now - last, 70);
       last = now;
       for (; owed >= STEP; owed -= STEP) moving = step();
+      if (!moving && (robot.vx || robot.vy)) report(0, 0);
       draw();
       if (moving || stale) frame = requestAnimationFrame(tick);
     }
@@ -379,7 +386,8 @@
       on = now;
       if (same || performance.now() >= deadline) return;
       pointer = { x, y };
-      stop = now.length ? 0 : STOP;          // go right up to the edge of an element
+      // go right up to the edge of an element, and right to the pointer inside the title
+      stop = now.length || e.target.closest("h1") ? 0 : STOP;
       stale = true; retries = 0;
       wake();
     };
@@ -494,7 +502,7 @@
       if (!shown && show) { x = tx; y = ty; }
       shown = show;
       ring.classList.toggle("on", show);
-      ring.classList.toggle("big", Boolean(over.closest("a, button, label, h1")));
+      ring.classList.toggle("big", Boolean(over.closest("a, button, label")));
       if (!frame) frame = requestAnimationFrame(follow);
     }, { passive: true });
     document.documentElement.addEventListener("mouseleave", () => { shown = false; ring.classList.remove("on"); });

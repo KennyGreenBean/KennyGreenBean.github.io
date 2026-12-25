@@ -40,6 +40,12 @@ h1{font-size:clamp(3.25rem,8vw,6rem);line-height:1;letter-spacing:0;width:max-co
 .home .top{grid-template-columns:minmax(0,1fr);align-content:center;gap:clamp(1.5rem,4vh,2.5rem);min-height:calc(100svh - 190px)}
 .home h1{font-size:clamp(3.5rem,15.5vw,13rem)}
 .home .intro{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:1rem 3rem}
+/* only shown when the animation is running */
+.hint{visibility:hidden;color:var(--muted);font-size:.9375rem;margin-top:.35rem}
+.particles .hint{visibility:visible}
+.with-touch{display:none}
+@media (hover:none) and (pointer:coarse){.with-mouse{display:none}.with-touch{display:inline}}
+@media (prefers-reduced-motion:reduce){.hint{display:none}}
 .home .about p{margin:0;font-size:clamp(.95rem,4.1vw,1.3125rem);text-wrap:balance}
 .home .about p:first-child{font-weight:600}
 .home .about p+p{color:var(--muted)}

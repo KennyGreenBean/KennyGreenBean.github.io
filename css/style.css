@@ -178,21 +178,19 @@ figure img,video{display:block;width:100%;height:auto;border-radius:6px;backgrou
 figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:1.4}
 /* VEX seasons: a short header, then pictures across the full width */
 .season{border-top:1px solid var(--line);padding-block:clamp(1.75rem,4vw,2.75rem)}
-.season header{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem 1.25rem;margin-bottom:1.5rem}
+.season header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem 1.1rem;margin-bottom:1.1rem}
 .season h3{font-size:clamp(1.5rem,2.4vw,2rem)}
-.season .links{gap:0 1.25rem}
+.season .when{margin:0}
+.season .links{gap:0 1.1rem}
 .season .links a{padding:.2rem 0}
-.season .when{margin-top:.25rem}
-.result{color:var(--muted)}
-.result strong{color:var(--ink);font-weight:600}
-.result+.result{margin-top:.2rem}
+.watch{margin-left:auto;align-items:baseline}
 .media{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}
 .media img{aspect-ratio:4/3;object-fit:cover}
 .clips{display:contents}
 /* two pictures: they sit beside the text instead */
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1.25rem;align-items:center}
 .pair header{display:block;margin:0}
-.pair .result{margin-top:1rem}
+.pair .when{margin-top:.35rem}
 .stakes{grid-template-columns:minmax(0,1fr) 33.5rem}
 .clip{position:relative;overflow:hidden;border-radius:6px;aspect-ratio:4/3}
 .clip video{height:100%;object-fit:cover}
@@ -214,7 +212,7 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 
 @media (max-width:900px){
   .controls{grid-template-columns:minmax(0,1fr)}
-  .season header{grid-template-columns:minmax(0,1fr)}
+  .watch{margin-left:0}
   .media{grid-template-columns:repeat(2,minmax(0,1fr))}
   .top,.steps,.project,.vex-intro,.about-sim{grid-template-columns:minmax(0,1fr)}
   .bench{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "pad" "readout" "controls"}

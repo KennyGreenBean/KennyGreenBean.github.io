@@ -481,38 +481,10 @@
     place();
   }
 
-  // ---------- ring around the mouse pointer ----------
-  function cursor() {
-    const ring = document.createElement("div");
-    ring.className = "ring";
-    ring.setAttribute("aria-hidden", "true");
-    document.body.append(ring);
-    let x = 0, y = 0, tx = 0, ty = 0, frame = 0, shown = false;
-    const follow = () => {
-      x += (tx - x) * 0.25; y += (ty - y) * 0.25;
-      ring.style.transform = `translate(${x}px, ${y}px)`;
-      frame = Math.abs(tx - x) + Math.abs(ty - y) > 0.2 ? requestAnimationFrame(follow) : 0;
-    };
-    addEventListener("pointermove", (e) => {
-      if (e.pointerType !== "mouse") return;
-      tx = e.clientX; ty = e.clientY;
-      const over = e.target.closest ? e.target : document.body;
-      // the map and the sliders need a clear view of the pointer
-      const show = !over.closest("#map, input, video");
-      if (!shown && show) { x = tx; y = ty; }
-      shown = show;
-      ring.classList.toggle("on", show);
-      ring.classList.toggle("big", Boolean(over.closest("a, button, label")));
-      if (!frame) frame = requestAnimationFrame(follow);
-    }, { passive: true });
-    document.documentElement.addEventListener("mouseleave", () => { shown = false; ring.classList.remove("on"); });
-  }
-
   root.classList.add("motion");
   reveals();
   drivers();
   if (finePointer) follower();       // there is no pointer to follow on a phone
-  if (finePointer) cursor();
   // the heading font has to be loaded before it can be sampled
   document.fonts.load('700 100px "Hanken Grotesk"', "Kenny Shi").then(header, header);
 })();

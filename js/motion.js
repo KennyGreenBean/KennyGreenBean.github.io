@@ -395,18 +395,6 @@
 
     // capture, so nothing on the page can keep these from arriving
     addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") go(e); }, { passive: true, capture: true });
-    // Taps are read from the raw touch, not from "click": iPhones send no click for a tap on
-    // plain text. A touch that moves or is held is a scroll or a long press, not a tap.
-    let touch = null;
-    addEventListener("pointerdown", (e) => {
-      touch = e.pointerType !== "mouse" && e.isPrimary ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
-    }, { passive: true, capture: true });
-    addEventListener("pointerup", (e) => {
-      if (touch && e.isPrimary && e.timeStamp - touch.at < 600 &&
-        Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 12) go(e);
-      touch = null;
-    }, { passive: true, capture: true });
-    addEventListener("pointercancel", () => { touch = null; }, { passive: true, capture: true });
     // scrolling leaves the robot behind on its part of the page until the pointer next moves
     addEventListener("scroll", () => { stale = false; on = []; wake(); }, { passive: true });
 
@@ -437,7 +425,7 @@
     size();
     let saved = null;
     try { saved = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { /* storage is off */ }
-    if (finePointer && saved && saved.every(Number.isFinite)) {
+    if (saved && saved.every(Number.isFinite)) {
       place(saved[0], scrollY + saved[1], onScreen);
       r.t = saved[2];
     } else {
@@ -523,7 +511,7 @@
   root.classList.add("motion");
   reveals();
   drivers();
-  follower();
+  if (finePointer) follower();       // there is no pointer to follow on a phone
   if (finePointer) cursor();
   // the heading font has to be loaded before it can be sampled
   document.fonts.load('700 100px "Hanken Grotesk"', "Kenny Shi").then(header, header);

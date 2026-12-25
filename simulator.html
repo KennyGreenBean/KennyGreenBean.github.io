@@ -11,7 +11,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/HankenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=5194f81d">
+<link rel="stylesheet" href="css/style.css?v=31876ee0">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -27,7 +27,7 @@
 <canvas aria-hidden="true"></canvas>
 <header class="top wrap">
   <h1>Localization Simulator</h1>
-  <p class="what">This simulates how a robot localizes its position. It combines wheel odometry, which drifts as the robot drives, with noisy sensor readings of landmarks at known locations, using an extended Kalman filter (EKF). The map compares that estimate with using only the wheels or only the sensors.</p>
+  <p class="what">This simulates how a robot localizes its position from known landmarks. It combines wheel odometry, which drifts as the robot drives, with noisy sensor readings of those landmarks, using an extended Kalman filter (EKF). The map compares that estimate with using only the wheels or only the sensors.</p>
   <p id="map-help" class="keys">Drive with W A S D or the arrow keys. Click the map to start somewhere else.</p>
 </header>
 </div>
@@ -180,6 +180,6 @@
 </footer>
 <script src="js/ekf.js?v=70fc776e"></script>
 <script src="js/sim.js?v=150a777a"></script>
-<script src="js/motion.js?v=2ef0edbc"></script>
+<script src="js/motion.js?v=7541e6d6"></script>
 </body>
 </html>

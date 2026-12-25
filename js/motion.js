@@ -161,6 +161,7 @@
     const CLEAR = 25;       // distance the planner keeps from every element
     const STOP = 40;        // parks this far from the pointer in open space
     const PACE = 0.8;       // overall speed
+    const LIMIT = 1000;     // ms the robot may keep driving after the pointer reaches an element
     const CELL = 12;        // planning grid, px
     const SIDE = 48;        // the robot may slip off screen this far to get around things
 
@@ -170,6 +171,7 @@
     let boxes = [], boxesAt = -1e9, grid = null;
     let pointer = null, stop = STOP, path = null, trail = [], stale = false, stuck = 0, retries = 0;
     let on = [];            // the elements the pointer is on
+    let deadline = Infinity; // when to be parked, once the pointer is on an element
 
     // ---- obstacles: the real extent of text, pictures and controls ----
     const TEXT = "h1, h2, h3, h4, p, li, legend, label, caption, .label";
@@ -283,6 +285,9 @@
     // ---- driving ----
     function step() {
       if (!path) return false;
+      // ease off over the last 0.35 s, so it is standing still when time is up
+      const ease = clamp((deadline - performance.now()) / 350, 0, 1);
+      if (ease === 0) { path = null; r.speed = 0; return false; }
       const end = path[path.length - 1];
       const left = Math.hypot(end[0] - r.x, end[1] - r.y);
       const toPointer = pointer ? Math.hypot(pointer.x - r.x, pointer.y - r.y) : Infinity;
@@ -303,7 +308,8 @@
       // turn on the spot for sharp corners, like a tank drive
       const goal = Math.abs(turn) > 0.5 ? 0 : clamp(Math.min(room, Math.max(d, path.length > 1 ? 60 : 0)) * 0.06, 0.15, 10) * Math.cos(turn) * PACE;
       r.speed += (goal - r.speed) * (goal < r.speed ? 0.25 : 0.12);
-      r.t += clamp(turn * 0.25, -0.16, 0.16) * PACE;
+      r.speed = Math.min(r.speed, 10 * PACE * ease);
+      r.t += clamp(turn * 0.25, -0.16, 0.16) * PACE * ease;
       const move = Math.min(r.speed, d), nx = r.x + Math.cos(r.t) * move, ny = r.y + Math.sin(r.t) * move;
       const inside = hits(r.x, r.y, RADIUS), x = r.x, y = r.y;
       // last line of defence: slide along an element rather than onto it
@@ -364,8 +370,11 @@
       // still on the same element: keep the spot chosen when the pointer went in
       const same = now.some((b) => on.some((o) =>
         Math.abs(b[0] - o[0]) < 2 && Math.abs(b[2] - o[2]) < 2 && Math.abs(b[3] - o[3]) < 2));
+      // the clock starts when the pointer leaves empty space, and only empty space resets it
+      if (!now.length) deadline = Infinity;
+      else if (!on.length) deadline = performance.now() + LIMIT;
       on = now;
-      if (same) return;
+      if (same || performance.now() >= deadline) return;
       pointer = { x, y };
       stop = now.length ? 0 : STOP;          // go right up to the edge of an element
       stale = true; retries = 0;

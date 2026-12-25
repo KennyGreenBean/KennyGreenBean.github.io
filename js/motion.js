@@ -171,8 +171,9 @@
 
     // ---- obstacles: the real extent of text, pictures and controls ----
     // not the page title: the robot is allowed to drive through that one
+    // #bench is the whole simulator: one obstacle, so the robot stays put while the pointer moves between its parts
     const TEXT = "h2, h3, h4, p, li, legend, label, caption, figcaption, .label";
-    const BLOCKS = "img, video, .clip, .card, svg, table, button, input, #map, #zoom, #plan, .driver";
+    const BLOCKS = "img, video, .clip, .card, svg, table, button, input, #bench, #plan, .driver";
     function findBoxes() {
       boxesAt = performance.now();
       boxes = [];

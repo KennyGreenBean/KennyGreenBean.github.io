@@ -224,6 +224,8 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
   .card:last-child img{aspect-ratio:5/2}
 }
 @media (max-width:640px){.cards{grid-template-columns:minmax(0,1fr)}.card:last-child img{aspect-ratio:3/2}}
+/* just wide enough for Gerald to drive between the cards: CLEAR on both sides plus one CELL, from planner.js */
+@media (min-width:641px) and (hover:hover) and (pointer:fine){.cards{gap:63px}}
 @media (max-width:560px){
   .results{font-size:.875rem}
   .key{width:19px;margin-right:.45rem}

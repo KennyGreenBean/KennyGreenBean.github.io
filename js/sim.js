@@ -17,7 +17,6 @@
   const AXIS = { left: 26, right: 8, top: 6, bottom: 22 };      // room for the numbers around the map
   const HALF_W = 10, HALF_H = 7;
   const DRIVE_SPEED = 2, TURN_SPEED = E.rad(100);     // m/s, rad/s
-  const REST_AFTER = 3000;                            // ms the sensors keep reading once parked
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -59,19 +58,20 @@
       enabledSensors(), $("imu").checked ? E.rad(value("ni")) : null);
   }
 
-  // runs while the robot is driven and for a moment after, then rests
+  // runs whenever the simulator is on screen, so the sensors keep reading while parked.
+  // With reduced motion on, it rests shortly after the last input instead
   function tick(now) {
     frame = 0;
     step(Math.min((now - last) / 1000, 0.1));         // no big jumps after a pause
     last = now;
     draw();
     if (now - tableAt > 200) { writeTable(); tableAt = now; }
-    if (held.size) awakeUntil = now + REST_AFTER;
-    if (inView && now < awakeUntil) frame = requestAnimationFrame(tick);
+    if (held.size) awakeUntil = now + 300;
+    if (inView && (!reducedMotion.matches || now < awakeUntil)) frame = requestAnimationFrame(tick);
     else writeTable();
   }
   function wake() {
-    awakeUntil = performance.now() + (reducedMotion.matches ? 300 : REST_AFTER);
+    awakeUntil = performance.now() + 300;
     if (!frame && inView) { last = performance.now(); frame = requestAnimationFrame(tick); }
   }
 
@@ -353,7 +353,7 @@
   $("restart").addEventListener("click", restart);
   new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;
-    if (!inView) letGo(); else if (performance.now() < awakeUntil) wake();
+    if (!inView) letGo(); else if (!reducedMotion.matches || performance.now() < awakeUntil) wake();
   }).observe($("bench"));
   new ResizeObserver(() => { if (sim) draw(); }).observe($("bench"));
   if (document.fonts) document.fonts.ready.then(() => { if (sim) draw(); });

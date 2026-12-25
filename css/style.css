@@ -10,6 +10,8 @@
 *{box-sizing:border-box}
 html{color-scheme:dark;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 "Hanken Grotesk",system-ui,sans-serif}
+/* waypoint cursor: marks where the little robot will drive. Links and buttons keep the hand. */
+@media (hover:hover) and (pointer:fine){html{cursor:url(../img/cursor.png) 12 12,auto;cursor:image-set(url(../img/cursor.png) 1x,url(../img/cursor-2x.png) 2x) 12 12,auto}}
 .wrap{width:min(1180px,100% - 2*var(--gap));margin-inline:auto}
 h1,h2,h3,h4,h5,p,ul,figure,table{margin:0}
 h1,h2,h3,h4,h5{font-weight:700;line-height:1.12;letter-spacing:-.02em;text-wrap:balance}

@@ -1,0 +1,8 @@
+# Full-size photos, .MOV files, LinkedIn PDF: never commit
+originals/
+*.MOV
+*.mov
+# Private build notes (this repo will be public)
+[Cc][Ll][Aa][Uu][Dd][Ee].md
+.claude/
+__pycache__/

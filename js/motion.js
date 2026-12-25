@@ -19,7 +19,8 @@
     const title = hero.querySelector("h1");
     const canvas = hero.querySelector("canvas");
     const g = canvas.getContext("2d");
-    const INK = "#14171f", BLUE = "#1f5fd0", ACCENTS = [BLUE, "#d9541e", "#12905f", INK];
+    const css = getComputedStyle(root), color = (name) => css.getPropertyValue("--" + name).trim();
+    const INK = color("ink"), BLUE = color("accent"), ACCENTS = [BLUE, color("guess"), color("solo"), INK];
     let width = 0, height = 0, dot = 3, particles = [], pointer = null;
     let frame = 0, last = 0, visible = true;
     const robot = { x: -40, y: 0, t: 0, speed: 0, target: null, trail: [] };
@@ -116,19 +117,19 @@
       g.globalAlpha = 0.6;
       g.save();
       g.translate(robot.x, robot.y); g.rotate(robot.t);
-      g.fillStyle = INK;
+      g.fillStyle = color("muted");
       [[-15, -17], [3, -17], [-15, 12], [3, 12]].forEach(([x, y]) => g.fillRect(x, y, 12, 5));
-      g.fillStyle = "#fff"; g.strokeStyle = INK; g.lineWidth = 2;
+      g.fillStyle = color("card"); g.strokeStyle = INK; g.lineWidth = 2;
       g.fillRect(-17, -12, 34, 24); g.strokeRect(-17, -12, 34, 24);
       g.strokeStyle = BLUE; g.lineWidth = 3;
       g.beginPath(); g.moveTo(0, 0); g.lineTo(26, 0); g.stroke();
       g.restore();
       g.globalAlpha = 1;
       const size = dot - 0.4;
-      let color = "";
+      let current = "";
       for (const p of particles) {
         const c = Math.abs(p.x - p.hx) + Math.abs(p.y - p.hy) > 5 ? p.color : INK;
-        if (c !== color) g.fillStyle = color = c;
+        if (c !== current) g.fillStyle = current = c;
         g.fillRect(p.x, p.y, size, size);
       }
     }
@@ -187,7 +188,7 @@
 
   // ---------- sections rise in as they enter the screen ----------
   function reveals() {
-    const groups = [".about-sim > p", ".title", ".vex-intro", ".project", ".project figure", ".clips video"];
+    const groups = [".about-sim > p", ".vex-intro", ".card", ".next", ".project", ".project figure", ".clips video"];
     const observer = new IntersectionObserver((entries) => {
       entries.filter((e) => e.isIntersecting).forEach((e, n) => {
         e.target.style.transitionDelay = Math.min(n, 4) * 80 + "ms";
@@ -217,7 +218,10 @@
       for (const { strip, robot } of strips) {
         const box = strip.getBoundingClientRect();
         if (box.bottom < -40 || box.top > innerHeight + 40) continue;
-        const progress = clamp(1 - box.top / innerHeight, 0, 1);
+        // from the strip appearing until it leaves, or until the page runs out
+        const top = box.top + scrollY, enter = Math.max(0, top - innerHeight);
+        const end = Math.min(top, document.documentElement.scrollHeight - innerHeight);
+        const progress = end - enter > 20 ? clamp((scrollY - enter) / (end - enter), 0, 1) : 0.5;
         robot.style.transform = `translateX(${progress * (box.width - 46)}px)`;
       }
     };

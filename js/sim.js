@@ -66,7 +66,7 @@
 
     const grid = close ? 1 : 2;
     g.lineWidth = 1;
-    g.strokeStyle = "#e6e9ee";
+    g.strokeStyle = color("grid");
     for (let x = -14; x <= 14; x += grid) line(x, -12, x, 12);
     for (let y = -12; y <= 12; y += grid) line(-14, y, 14, y);
 
@@ -78,7 +78,7 @@
     sensors.forEach((s, i) => {
       if (!enabled[i]) return;
       const facing = -(truth[2] + s.theta), [sx, sy] = spots[i];
-      g.fillStyle = "rgba(20,23,31,.05)";
+      g.fillStyle = "rgba(255,255,255,.055)";
       g.beginPath();
       g.moveTo(X(sx), Y(sy));
       g.arc(X(sx), Y(sy), s.maxRange * k, facing - s.fov / 2, facing + s.fov / 2);
@@ -88,7 +88,7 @@
     // sight lines: used readings are solid, unused ones are faint
     readings.forEach(([i, j], n) => {
       const latest = state.step !== null && n === count - 1;
-      g.strokeStyle = latest ? COLORS.ekf : n < count ? "rgba(20,23,31,.5)" : "rgba(20,23,31,.3)";
+      g.strokeStyle = latest ? COLORS.ekf : n < count ? "rgba(255,255,255,.55)" : "rgba(255,255,255,.3)";
       g.lineWidth = latest ? 3 : 1;
       g.setLineDash(n < count ? [] : [2, 5]);
       line(...spots[i], ...E.LANDMARKS[j]);
@@ -100,7 +100,7 @@
     g.font = "600 " + Math.round(clamp(0.42 * k, 11, 16)) + "px \"Hanken Grotesk\", sans-serif";
     E.LANDMARKS.forEach(([lx, ly], j) => {
       const x = X(lx), y = Y(ly);
-      g.fillStyle = "#555c6a";
+      g.fillStyle = color("muted");
       g.beginPath(); g.moveTo(x, y - size); g.lineTo(x + size, y + size * 0.8); g.lineTo(x - size, y + size * 0.8); g.fill();
       const right = x + size + 16 > w;
       g.textAlign = right ? "right" : "left";
@@ -131,7 +131,7 @@
     g.scale(k, k);
     g.fillStyle = COLORS.truth;
     [[-0.27, -0.3], [0.05, -0.3], [-0.27, 0.22], [0.05, 0.22]].forEach(([a, b]) => g.fillRect(a, b, 0.22, 0.08));
-    g.fillStyle = "rgba(255,255,255,.75)"; g.strokeStyle = COLORS.truth; g.lineWidth = thick / k;
+    g.fillStyle = "rgba(16,20,27,.7)"; g.strokeStyle = COLORS.truth; g.lineWidth = thick / k;
     g.beginPath(); g.rect(-0.3, -0.22, 0.6, 0.44); g.fill(); g.stroke();
     g.beginPath(); g.moveTo(0, 0); g.lineTo(0.6, 0); g.stroke();
     g.restore();

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robotics | Kenny Shi</title>
+<meta name="description" content="Rover localization with Robotics for Space Exploration, and VEX robots from four seasons.">
+<meta property="og:title" content="Robotics | Kenny Shi">
+<meta property="og:description" content="Rover localization with Robotics for Space Exploration, and VEX robots from four seasons.">
+<meta name="theme-color" content="#10141b">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/HankenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="menu wrap" aria-label="Pages">
+  <ul>
+    <li><a href="index.html">Kenny Shi</a></li>
+    <li><a href="simulator.html">Simulator</a></li>
+    <li><a href="robotics.html" aria-current="page">Robotics</a></li>
+    <li><a href="projects.html">Projects</a></li>
+  </ul>
+</nav>
+<main id="main">
+<div class="hero">
+<canvas aria-hidden="true"></canvas>
+<header class="top wrap">
+  <h1>Robotics</h1>
+  <div class="intro">
+    <p>Rover localization with U of T's rover team, and the VEX robots I built with my teams.</p>
+  </div>
+</header>
+</div>
+
+<div class="wrap">
+  <article class="project rsx">
+    <div class="copy">
+      <h2>Rover localization</h2>
+      <p class="when">Robotics for Space Exploration (RSX), since September 2026. In progress.</p>
+    </div>
+    <div class="rsx-body"><div>
+      <p>RSX is U of T's rover team, and it competes in the University Rover Challenge. I'm on the Localization and Mapping subteam.</p>
+      <p>I'm working on the frame transforms between <code>base_link</code> and <code>world</code>, so odometry and GPS share one frame. I'm also building a Kalman filter in ROS 2 that fuses GPS and odometry to correct drift.</p>
+    </div>
+    <svg class="frames" viewBox="0 0 420 260" role="img" aria-label="Diagram: a transform links the world frame to the rover's base_link frame.">
+      <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="4">
+        <path d="M60 210v-90" marker-end="url(#tip)"/><path d="M60 210h90" marker-end="url(#tip)"/>
+        <path d="M78 194Q150 90 268 102" stroke-width="3" stroke-dasharray="4 8" stroke="var(--accent)" marker-end="url(#tip)"/>
+        <g transform="translate(300 110) rotate(-28)"><rect x="-38" y="-26" width="76" height="52" stroke-width="3"/><path d="M-30-34h20M10-34h20M-30 34h20M10 34h20" stroke-width="9"/><path d="M0 0h84" marker-end="url(#tip)"/><path d="M0 0v-74" marker-end="url(#tip)"/></g>
+      </g>
+      <g fill="currentColor"><circle cx="60" cy="210" r="6"/><circle cx="300" cy="110" r="6"/><text x="40" y="244">world</text><text x="270" y="190">base_link</text></g>
+    </svg></div>
+  </article>
+
+  <div class="vex-intro">
+    <h2>VEX robots</h2>
+    <div><p>Seven seasons as team captain, 20+ robots, 50+ awards, and six World Championship qualifications in a row. <a href="https://github.com/KennyGreenBean/VEX-Robotics">Robot code on GitHub</a></p>
+    <ul class="links jump"><li><a href="#push-back">Push Back</a></li><li><a href="#high-stakes">High Stakes</a></li><li><a href="#over-under">Over Under</a></li><li><a href="#spin-up">Spin Up</a></li></ul>
+  </div>
+  </div>
+
+  <article class="project push" id="push-back">
+    <div class="copy">
+      <h3>Push Back</h3>
+      <p class="when">2025-26, team 8433W</p>
+      <p>The code is C++ with PROS and LemLib. The robot tracks its position with tracking wheels and an inertial sensor, and drives with PID.</p>
+      <p>Distance sensors measure off the field walls to correct drift.</p>
+    </div>
+    <div class="rows">
+    <div class="row">
+      <figure style="--ar:1.333"><img src="img/push-back-gen-1.jpg" width="1400" height="1050" loading="lazy" alt="Low metal robot with an angled intake on top, standing on grey field tiles in front of a yellow goal."><figcaption>Gen 1</figcaption></figure>
+      <figure style="--ar:1.333"><img src="img/push-back-gen-2.jpg" width="1400" height="1050" loading="lazy" alt="Taller robot with curved white guides and two blue 8433W number plates, sitting on a storage bin."><figcaption>Gen 2</figcaption></figure>
+    </div>
+    <div class="clips">
+      <video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-1-poster.jpg" src="video/push-back-1.mp4" aria-label="Clip 1: the robot drives along the field wall and scores blocks in a long goal. No sound."></video>
+      <video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-2-poster.jpg" src="video/push-back-2.mp4" aria-label="Clip 2: the robot seen from above, moving between a loader, a long goal and the centre goal. No sound."></video>
+      <video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-3-poster.jpg" src="video/push-back-3.mp4" aria-label="Clip 3: the robot leaves its corner, collects blocks and scores in a long goal. No sound."></video>
+      <video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-4-poster.jpg" src="video/push-back-4.mp4" aria-label="Clip 4: the robot visits the centre goal, a loader and a long goal. No sound."></video>
+    </div>
+    </div>
+  </article>
+
+  <article class="project stakes" id="high-stakes">
+    <div class="copy">
+      <h3>High Stakes</h3>
+      <p class="when">2024-25, team 8433W</p>
+    </div>
+    <div class="row">
+      <figure style="--ar:.613"><img src="img/high-stakes-gen-1.jpg" width="361" height="589" loading="lazy" alt="Robot with a long metal arm raised high above its base."><figcaption>Gen 1</figcaption></figure>
+      <figure style="--ar:1"><img src="img/high-stakes-gen-2.jpg" width="381" height="381" loading="lazy" alt="Compact robot with red sprockets, a chain conveyor and a blue 8433W number plate."><figcaption>Gen 2</figcaption></figure>
+    </div>
+  </article>
+
+  <article class="project under" id="over-under">
+    <div class="copy">
+      <h3>Over Under</h3>
+      <p class="when">2023-24, team 2084K</p>
+      <p>We won the Excellence Award at the 2024 Ontario Provincial Championship and peaked at 17th in the world.</p>
+      <p>I also competed in VEX AI with team 2055A. We were the 2024 Robot Skills World Champions.</p>
+      <h4>Watch on YouTube</h4>
+      <ul class="watch">
+        <li><a href="https://www.youtube.com/watch?v=_hJa_IavqeA">Worlds reveal</a></li>
+        <li><a href="https://www.youtube.com/watch?v=wzn0cZ3-ziA">Canadian Open reveal</a></li>
+        <li><a href="https://www.youtube.com/watch?v=gU7DcNZxoAU">Autonomous routines</a></li>
+        <li><a href="https://www.youtube.com/watch?v=_i8NZQm4rMc">Driver skills, 179 points</a></li>
+      </ul>
+    </div>
+    <div class="rows">
+      <div class="row">
+        <figure style="--ar:1.03"><img src="img/over-under-gen-1.jpg" width="649" height="630" loading="lazy" alt="Open metal robot with white intake wheels at the front, with green and red triballs behind it."><figcaption>Gen 1</figcaption></figure>
+        <figure style="--ar:1.229"><img src="img/over-under-gen-2.jpg" width="693" height="564" loading="lazy" alt="Robot with a tall blue frame parked beside the black field barrier."><figcaption>Gen 2</figcaption></figure>
+      </div>
+      <div class="row">
+        <figure style="--ar:1.333"><img src="img/over-under-gen-3.jpg" width="1400" height="1050" loading="lazy" alt="Boxy robot with blue rails, a red air tank and a blue 2084K number plate."><figcaption>Gen 3</figcaption></figure>
+        <figure style="--ar:1.333"><img src="img/over-under-gen-4.jpg" width="1400" height="1050" loading="lazy" alt="Low robot with blue rails, white side skids and two blue number plates reading 2084K."><figcaption>Gen 4</figcaption></figure>
+      </div>
+      <div class="row">
+        <figure style="--ar:1.487"><img src="img/provincial-excellence-2024.jpg" width="1056" height="710" loading="lazy" alt="Six people on a stage with a trophy, a robot and the 2024 Ontario Provincial Championship Excellence Award banner."><figcaption>Excellence Award, 2024 Ontario Provincial Championship</figcaption></figure>
+        <figure style="--ar:1.333"><img src="img/vex-ai-2024.jpg" width="1400" height="1050" loading="lazy" alt="Two robots with 2055A plates and two trophies on a 2024 VEX AI Robot Skills World Champion banner."><figcaption>VEX AI Robot Skills World Champions, 2024</figcaption></figure>
+      </div>
+    </div>
+  </article>
+
+  <article class="project spin" id="spin-up">
+    <div class="copy">
+      <h3>Spin Up</h3>
+      <p class="when">2022-23</p>
+    </div>
+    <div class="row">
+      <figure style="--ar:1.386"><img src="img/spin-up-gen-1.jpg" width="898" height="648" loading="lazy" alt="Robot with a silver air tank, green gears and a large white wheel at the top."><figcaption>Gen 1</figcaption></figure>
+      <figure style="--ar:1.333"><img src="img/spin-up-gen-3.jpg" width="1400" height="1050" loading="lazy" alt="Robot with black side panels and bundles of purple string along the top."><figcaption>Gen 3</figcaption></figure>
+    </div>
+  </article>
+</div>
+
+<p class="wrap next"><a href="projects.html">Next: Projects</a></p>
+</main>
+
+<div class="track" aria-hidden="true"></div>
+<footer class="wrap foot">
+  <p>Kenny Shi</p>
+  <ul class="links">
+    <li><a href="https://github.com/KennyGreenBean">GitHub</a></li>
+    <li><a href="https://www.linkedin.com/in/kennyminyishi/">LinkedIn</a></li>
+    <li><a href="mailto:kenny.shi@mail.utoronto.ca">kenny.shi@mail.utoronto.ca</a></li>
+  </ul>
+</footer>
+<script src="js/motion.js"></script>
+</body>
+</html>

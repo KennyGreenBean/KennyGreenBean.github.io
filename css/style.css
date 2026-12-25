@@ -173,12 +173,27 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
 .vex-intro .when{font-size:1rem}
 .vex-intro .seasons{margin-top:1.25rem}
 .row{display:flex;gap:1rem;align-items:flex-start}
-.rows{display:grid;gap:1.25rem}
 figure{flex:var(--ar) 1 0;min-width:0}
 figure img,video{display:block;width:100%;height:auto;border-radius:6px;background:var(--card)}
 figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:1.4}
-.stakes .row{max-width:620px}
-.clips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+/* VEX seasons: a short header, then pictures across the full width */
+.season{border-top:1px solid var(--line);padding-block:clamp(1.75rem,4vw,2.75rem)}
+.season header{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem 1.25rem;margin-bottom:1.5rem}
+.season h3{font-size:clamp(1.5rem,2.4vw,2rem)}
+.season .links{gap:0 1.25rem}
+.season .links a{padding:.2rem 0}
+.season .when{margin-top:.25rem}
+.result{color:var(--muted)}
+.result strong{color:var(--ink);font-weight:600}
+.result+.result{margin-top:.2rem}
+.media{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}
+.media img{aspect-ratio:4/3;object-fit:cover}
+.clips{display:contents}
+/* two pictures: they sit beside the text instead */
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1.25rem;align-items:center}
+.pair header{display:block;margin:0}
+.pair .result{margin-top:1rem}
+.stakes{grid-template-columns:minmax(0,1fr) 33.5rem}
 .clip{position:relative;overflow:hidden;border-radius:6px;aspect-ratio:4/3}
 .clip video{height:100%;object-fit:cover}
 .clip button{position:absolute;inset:0;width:100%;min-height:0;padding:0;background:none;border:0;border-radius:6px}
@@ -192,20 +207,15 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 .clip.playing::after{opacity:0}
 .clip.playing button::after{opacity:0;clip-path:polygon(0 0,33% 0,33% 100%,66% 100%,66% 0,100% 0,100% 100%,0 100%)}
 .clip.playing:hover::after,.clip.playing button:hover::after,.clip.playing button:focus-visible::after{opacity:1}
-.awards{list-style:none;padding:0;margin-top:.35rem;display:grid;gap:.6rem}
-.awards strong{display:block}
-.awards li{color:var(--muted)}
-.awards strong{color:var(--ink);font-weight:600}
-.watch{list-style:none;padding:0;margin-top:.25rem}
-.watch a{display:inline-block;padding:.4rem 0;font-weight:600}
 .project .links{margin-top:.5rem}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 2rem;padding-block:2rem}
 .foot p{font-weight:700;font-size:1.25rem}
 .track{margin-top:1.5rem;height:1px;background:var(--line);position:relative;overflow-x:clip}
 
-@media (min-width:901px){.under>.copy{position:sticky;top:1.5rem;align-self:start}}
 @media (max-width:900px){
   .controls{grid-template-columns:minmax(0,1fr)}
+  .season header{grid-template-columns:minmax(0,1fr)}
+  .media{grid-template-columns:repeat(2,minmax(0,1fr))}
   .top,.steps,.project,.vex-intro,.about-sim{grid-template-columns:minmax(0,1fr)}
   .bench{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "pad" "readout" "controls"}
   .padrow{padding-block:1rem}.results{padding-top:.75rem}#problem{min-height:3.4em}
@@ -220,11 +230,12 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
   .results{font-size:.875rem}
   .key{width:19px;margin-right:.45rem}
   .sliders{grid-template-columns:minmax(0,8.6rem) minmax(60px,1fr) 3.4rem}
+  .pair,.stakes{grid-template-columns:minmax(0,1fr)}
+  .media{gap:.75rem}
+  .media .clips{grid-column:1/-1}
   /* clips swipe sideways, running off the edge of the screen */
   .clips{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(-1*var(--gap));padding-inline:var(--gap);scroll-padding-inline:var(--gap);gap:.75rem;scrollbar-width:none}
   .clip{flex:0 0 84%;scroll-snap-align:start}
-  .under .row:last-child,.push .row,.spin .row{flex-direction:column}
-  .under .row:last-child figure,.push .row figure,.spin .row figure{flex:none;width:100%}
 }
 
 /* animations: only active once js/motion.js adds these classes */

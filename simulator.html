@@ -27,7 +27,7 @@
 <canvas aria-hidden="true"></canvas>
 <header class="top wrap">
   <h1>Localization Simulator</h1>
-  <p class="what">This simulates how a robot works out where it is. It combines what its wheels report with noisy sensor readings of landmarks at known locations, using an extended Kalman filter (EKF). The map compares that estimate with using only the wheels or only the sensors.</p>
+  <p class="what">This simulates how a robot localizes its position. It combines wheel odometry, which drifts as the robot drives, with noisy sensor readings of landmarks at known locations, using an extended Kalman filter (EKF). The map compares that estimate with using only the wheels or only the sensors.</p>
   <p id="map-help" class="keys">Drive with W A S D or the arrow keys. Click the map to start somewhere else.</p>
 </header>
 </div>

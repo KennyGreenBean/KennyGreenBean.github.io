@@ -9,7 +9,7 @@
 <script src="../js/ekf.js"></script>
 <script>
 (async () => {
-  const { steps, drives } = await (await fetch("cases.json", { cache: "no-store" })).json();
+  const { trust, steps, drives } = await (await fetch("cases.json", { cache: "no-store" })).json();
   const worst = {}, limits = {}, failures = [];
   const TIGHT = 1e-9;
   // Python gets the sensors-only covariance by nudging each reading 1e-6 and dividing by
@@ -36,6 +36,7 @@
   const withNoise = (noise) => EKF.defaultSensors().map((s, i) =>
     ({ ...s, rangeNoise: noise[i][0], bearingNoise: noise[i][1] }));
 
+  check("constant trust", EKF.CONSTANT_TRUST, trust, 1e-15, "setup");
   steps.forEach((c, n) => {
     const sensors = withNoise(c.noise), where = "step " + n, P = EKF.START_UNCERTAINTY;
     const lm = EKF.LANDMARKS[n % 10], sn = sensors[n % 2];
@@ -44,6 +45,8 @@
     check("noise-free readings", EKF.takeReadings(c.truth, sensors), c.clean, TIGHT, where);
     estimate("predict", EKF.predict(c.guess, P, ...c.motion), c.predict, TIGHT, where);
     estimate("correct", EKF.correct(c.guess, P, c.readings, sensors), c.correct, TIGHT, where);
+    estimate("correct, constant trust", EKF.correct(c.guess, P, c.readings, sensors, EKF.CONSTANT_TRUST), c.correct_fixed, TIGHT, where);
+    estimate("heading, constant trust", EKF.correctHeading(c.guess, P, ...c.heading, EKF.CONSTANT_TRUST), c.correct_heading_fixed, TIGHT, where);
     estimate("correct heading", EKF.correctHeading(c.guess, P, ...c.heading), c.correct_heading, TIGHT, where);
     estimate("sensors only", EKF.locateWithoutGuess(c.readings, sensors), c.locate, NUDGED, where);
     estimate("sensors only + IMU", EKF.locateWithoutGuess(c.readings, sensors, c.truth[2] + 0.1, c.heading[1]), c.locate_imu, NUDGED, where);
@@ -69,8 +72,8 @@
   });
 
   const lines = [`${steps.length} single steps, and ${drives.length} whole drives (${count} steps, ${metres.toFixed(0)} m)`, "",
-    "quantity".padEnd(34) + "largest gap".padEnd(14) + "limit"];
-  for (const k in worst) lines.push(k.padEnd(34) + worst[k].toExponential(1).padEnd(14) + limits[k].toExponential(0));
+    "quantity".padEnd(38) + "largest gap".padEnd(14) + "limit"];
+  for (const k in worst) lines.push(k.padEnd(38) + worst[k].toExponential(1).padEnd(14) + limits[k].toExponential(0));
   lines.push("", failures.length ? `FAIL (${failures.length})\n` + failures.slice(0, 20).join("\n") : "PASS");
   document.getElementById("out").textContent = lines.join("\n");
 })().catch((e) => { document.getElementById("out").textContent = "FAIL " + e; });

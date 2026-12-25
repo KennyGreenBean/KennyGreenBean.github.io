@@ -28,7 +28,7 @@ def normal(mean, std):
 
 np.random = types.SimpleNamespace(normal=normal, seed=rng.seed)
 
-from drive import DriveSim
+from drive import CONSTANT_TRUST, DriveSim
 from ekf import correct, correct_heading, measurement_jacobian, predict
 from sensors import SENSORS, Sensor
 from sensors_only import locate_without_guess
@@ -71,7 +71,9 @@ for n in range(200):
         "jacobian": measurement_jacobian(guess, LANDMARKS[n % 10], SENSORS[n % 2]),
         "motion": [distance, turn, wheel], "predict": predict(guess, START, distance, turn, wheel),
         "correct": correct(guess, START, readings),
+        "correct_fixed": correct(guess, START, readings, CONSTANT_TRUST),
         "heading": [heading, imu], "correct_heading": correct_heading(guess, START, heading, imu),
+        "correct_heading_fixed": correct_heading(guess, START, heading, imu, CONSTANT_TRUST),
         "locate": locate_without_guess(readings),
         "locate_imu": locate_without_guess(readings, truth[2] + 0.1, imu),
     }))
@@ -109,5 +111,5 @@ for n in range(24):
                          "drawn": list(drawn), "log": log}))
 
 out = pathlib.Path(__file__).with_name("cases.json")
-out.write_text(json.dumps({"steps": steps, "drives": drives}, separators=(",", ":")))
+out.write_text(json.dumps({"trust": plain(CONSTANT_TRUST), "steps": steps, "drives": drives}, separators=(",", ":")))
 print(len(steps), "single steps,", len(drives), "drives,", out.stat().st_size, "bytes")

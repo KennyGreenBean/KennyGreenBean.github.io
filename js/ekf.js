@@ -125,7 +125,23 @@
     ];
   }
 
-  function correctOne(guess, P, reading, sensors) {
+  // gain = how much of the difference (actual - expected reading) to believe. Normally it
+  // depends on how unsure the guess is right now. trust = a fixed uncertainty to use
+  // instead, which keeps the weights constant. H = slopes, std = each number's noise.
+  // Returns the gain and how unsure the guess is after using it.
+  function weigh(P, H, std, trust) {
+    const Ht = transpose(H);
+    const WHt = matmul(trust || P, Ht);
+    const S = matmul(H, WHt).map((row, r) => row.map((v, k) => (r === k ? v + std[r] ** 2 : v)));
+    const K = matmul(WHt, invertSmall(S));
+    // this form is right for any gain, not just the best one
+    const keep = matmul(K, H).map((row, r) => row.map((v, k) => (r === k ? 1 : 0) - v));
+    const kept = matmul(matmul(keep, P), transpose(keep));
+    const added = matmul(K.map((row) => row.map((v, k) => v * std[k] ** 2)), transpose(K));
+    return [K, kept.map((row, r) => row.map((v, k) => v + added[r][k]))];
+  }
+
+  function correctOne(guess, P, reading, sensors, trust) {
     const [i, j, distance, angle] = reading;
     const sensor = sensors[i], landmark = LANDMARKS[j];
     const [expectedDistance, expectedAngle] = expectedReading(guess, landmark, sensor);
@@ -144,17 +160,13 @@
     }
     if (!H.length) return [guess, P];
 
-    const PHt = matmul(P, transpose(H));
-    const S = matmul(H, PHt).map((row, r) => row.map((v, k) => (r === k ? v + std[r] ** 2 : v)));
-    const K = matmul(PHt, invertSmall(S));
+    const [K, U] = weigh(P, H, std, trust);
     const move = matmul(K, difference);
-    const pose = [guess[0] + move[0][0], guess[1] + move[1][0], wrapAngle(guess[2] + move[2][0])];
-    const IKH = matmul(K, H).map((row, r) => row.map((v, k) => (r === k ? 1 : 0) - v));
-    return [pose, matmul(IKH, P)];
+    return [[guess[0] + move[0][0], guess[1] + move[1][0], wrapAngle(guess[2] + move[2][0])], U];
   }
 
-  function correct(guess, P, readings, sensors) {
-    return readings.reduce(([g, U], r) => correctOne(g, U, r, sensors), [guess, P]);
+  function correct(guess, P, readings, sensors, trust = null) {
+    return readings.reduce(([g, U], r) => correctOne(g, U, r, sensors, trust), [guess, P]);
   }
 
   // move the guess by what the wheels reported, and become less sure of it
@@ -171,13 +183,10 @@
   }
 
   // update the guess with one IMU heading reading
-  function correctHeading(guess, P, heading, imuNoise) {
-    const K = P.map((row) => row[2] / (P[2][2] + imuNoise ** 2));
+  function correctHeading(guess, P, heading, imuNoise, trust = null) {
+    const [K, U] = weigh(P, [[0, 0, 1]], [imuNoise], trust);
     const off = wrapAngle(heading - guess[2]);
-    return [
-      [guess[0] + K[0] * off, guess[1] + K[1] * off, wrapAngle(guess[2] + K[2] * off)],
-      P.map((row, r) => row.map((v, k) => v - K[r] * P[2][k])),
-    ];
+    return [[guess[0] + K[0][0] * off, guess[1] + K[1][0] * off, wrapAngle(guess[2] + K[2][0] * off)], U];
   }
 
   // ---------- sensors_only.py ----------
@@ -254,6 +263,9 @@
   const START_UNCERTAINTY = diag(0.5 ** 2, 0.5 ** 2, rad(10) ** 2);
   const SENSE_EVERY = 0.2;       // seconds between sets of landmark readings
   const MIN_RANGE = 0.5;         // ignore closer landmarks (m)
+  // how sure the EKF acts about its guess when weighing a reading (std dev 0.08 m, 0.08 m,
+  // 3 deg). Fixed, so the weights stay constant. null would let them adapt, like a normal EKF.
+  const CONSTANT_TRUST = diag(0.08 ** 2, 0.08 ** 2, rad(3) ** 2);
   const TRAIL_STEP = 0.1;        // distance between saved trail points (m)
   const TRAIL_POINTS = 500;      // points kept per trail (about 50 m)
   const MAP_LIMIT = [9.6, 6.6];  // the robot can't drive past this x, y (m)
@@ -301,11 +313,11 @@
     sense(enabled, imuNoise) {
       this.readings = takeReadings(this.truth, this.sensors, this.normal)
         .filter((r) => enabled[r[0]] && (r[2] === null || r[2] > MIN_RANGE));
-      this.estimates.ekf = correct(...this.estimates.ekf, this.readings, this.sensors);
+      this.estimates.ekf = correct(...this.estimates.ekf, this.readings, this.sensors, CONSTANT_TRUST);
       let heading = null;
       if (imuNoise !== null) {
         heading = takeHeading(this.truth, imuNoise, this.normal);
-        this.estimates.ekf = correctHeading(...this.estimates.ekf, heading, imuNoise);
+        this.estimates.ekf = correctHeading(...this.estimates.ekf, heading, imuNoise, CONSTANT_TRUST);
       }
       this.estimates.sensors = locateWithoutGuess(this.readings, this.sensors, heading, imuNoise);
     }
@@ -358,7 +370,7 @@
 
   root.EKF = {
     rad, deg, wrapAngle, makeTransform, transformPoint,
-    LANDMARKS, TRUE_POSE, IMU_NOISE, START_UNCERTAINTY, MAP_LIMIT, defaultSensors,
+    LANDMARKS, TRUE_POSE, IMU_NOISE, START_UNCERTAINTY, CONSTANT_TRUST, MAP_LIMIT, defaultSensors,
     move, expectedReading, takeReadings, measurementJacobian, predict, correct, correctHeading,
     locateWithoutGuess, pinnedDown, DriveSim, poseError, ellipse95, makeNormal,
   };

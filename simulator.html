@@ -159,7 +159,7 @@
 
   <div class="about-sim">
     <p>The robot can't see where it really is, so it works that out from its wheels and from noisy readings of known landmarks. I wrote an extended Kalman filter (EKF) that combines them.</p>
-    <p>As you drive, the EKF repeats two steps. Predict moves its estimate by what the wheels report. Correct uses the landmark and IMU readings to fix it.</p>
+    <p>As you drive, the EKF repeats two steps. Predict moves its estimate by what the wheels report. Correct uses the landmark and IMU readings to fix it. A normal EKF keeps changing how much it trusts its own estimate. I keep that trust constant, so it doesn't depend on how long or how far you drive.</p>
     <p>Turn every sensor off and keep driving to watch the EKF drift. Turn them back on to watch it recover.</p>
     <p>I built the simulator from scratch in Python with NumPy. This page runs a JavaScript port of it, checked against the Python version.</p>
     <p><a href="https://github.com/KennyGreenBean/2d-robot-sim">Python source on GitHub</a></p>
@@ -178,7 +178,7 @@
     <li><a href="mailto:kenny.shi@mail.utoronto.ca">kenny.shi@mail.utoronto.ca</a></li>
   </ul>
 </footer>
-<script src="js/ekf.js?v=0ffb8aae"></script>
+<script src="js/ekf.js?v=37135a36"></script>
 <script src="js/sim.js?v=77fee1e1"></script>
 <script src="js/motion.js?v=d4241913"></script>
 </body>

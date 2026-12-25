@@ -63,7 +63,8 @@ h1{font-size:clamp(3.25rem,8vw,6rem);line-height:1;letter-spacing:0;width:max-co
 /* simulator: laid out like the matplotlib window of the Python version */
 .window-title .top{display:block;padding-block:clamp(1rem,2.5vw,1.75rem) .9rem}
 .window-title h1{font-size:clamp(1.75rem,8.4vw,3.25rem)}
-.window-title .keys{margin-top:.5rem;font-size:1.0625rem}
+.window-title .what{margin-top:.6rem;line-height:1.5}
+.window-title .keys{margin-top:.6rem;font-size:1.0625rem}
 .bench{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:0 clamp(1.5rem,4vw,3.25rem);
   grid-template-areas:"map readout" "pad pad" "controls controls"}
 #map{grid-area:map}.padrow{grid-area:pad}.controls{grid-area:controls}
@@ -83,8 +84,8 @@ thead th:first-child{color:var(--ink);font-weight:700;font-size:1em;padding-left
 .note{color:var(--muted);padding-bottom:.75rem}
 @media (min-width:901px){
   /* the table starts beside the title, as in the window */
-  .window-title .top{padding-right:41%}
-  .results{margin-top:-6.6rem;position:relative}
+  .window-title .what,.window-title .keys{max-width:58%}
+  .results{margin-top:-11.8rem;position:relative}
 }
 .key{display:inline-block;width:32px;height:4px;vertical-align:middle;margin-right:.7rem;background:currentColor}
 .key.truth{color:var(--truth)}.key.ekf{color:var(--ekf)}

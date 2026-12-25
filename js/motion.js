@@ -169,6 +169,7 @@
     let boxes = [], boxesAt = -1e9, grid = null;
     let pointer = null, stop = STOP, path = null, trail = [], stale = false, stuck = 0, retries = 0, blind = 0;
     let on = [];            // the elements the pointer is on
+    let offTitle = true;    // keep off the page title until the visitor sends the robot somewhere
     let deadline = Infinity; // when to be parked, once the pointer is on an element
 
     // ---- obstacles: the real extent of text, pictures and controls ----
@@ -185,7 +186,7 @@
         const rise = el.closest(".rise:not(.in)") ? 32 : 0;
         boxes.push([b.left, b.top + scrollY - rise, b.right, b.bottom + scrollY]);
       };
-      document.querySelectorAll(TEXT).forEach((el) => {
+      document.querySelectorAll(offTitle ? "h1, " + TEXT : TEXT).forEach((el) => {
         range.selectNodeContents(el);
         add(el, range.getBoundingClientRect());
       });
@@ -374,7 +375,7 @@
       if (!frame) { last = performance.now(); owed = STEP; frame = requestAnimationFrame(tick); }
     }
     const go = (e) => {
-      if (performance.now() - boxesAt > 250) findBoxes();
+      if (offTitle || performance.now() - boxesAt > 250) { offTitle = false; findBoxes(); }
       const x = e.clientX, y = e.clientY + scrollY;
       const now = boxes.filter((b) => x > b[0] && x < b[2] && y > b[1] && y < b[3]);
       // still on the same element: keep the spot chosen when the pointer went in

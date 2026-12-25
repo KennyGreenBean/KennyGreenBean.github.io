@@ -160,7 +160,6 @@
 
   <div class="about-sim">
     <p>As you drive, the EKF repeats two steps. Predict moves its estimate by what the wheels report. Correct uses the landmark and IMU readings to fix it.</p>
-    <p>This is a constant EKF. A normal one also tracks how unsure it is, and changes how much it trusts its own estimate to match. In mine, that trust never changes.</p>
     <p>Turn every sensor off and keep driving to watch the EKF drift. Turn them back on to watch it recover.</p>
     <p>I built the simulator from scratch in Python with NumPy. This page runs a JavaScript port of it.</p>
     <p><a href="https://github.com/KennyGreenBean/2d-robot-sim">Python source on GitHub</a></p>

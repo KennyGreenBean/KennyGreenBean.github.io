@@ -8,9 +8,13 @@
   const MAX_SENSORS = 6;
   const css = getComputedStyle(document.documentElement);
   const color = (name) => css.getPropertyValue("--" + name).trim();
-  const INK = color("truth"), MUTED = color("muted"), GRID = color("grid");
+  const INK = color("truth"), MUTED = color("muted"), GRID = color("grid"), CARD = color("card");
   const COLORS = { truth: INK, wheels: color("guess"), sensors: color("solo"), ekf: color("ekf") };
-  const DASH = { wheels: [7, 4], sensors: [7, 4], ekf: [] };
+  // the Python window's line styles: lengths are multiples of the line width
+  const DASHED = [3.7, 1.6], DOTTED = [1, 1.65], SOLID = [];
+  const STYLE = { wheels: DASHED, sensors: DASHED, ekf: SOLID };
+  const WIDTH = { wheels: 2, sensors: 3, ekf: 2 };
+  const AXIS = { left: 26, right: 8, top: 6, bottom: 22 };      // room for the numbers around the map
   const HALF_W = 10, HALF_H = 7;
   const DRIVE_SPEED = 2, TURN_SPEED = E.rad(100);     // m/s, rad/s
   const REST_AFTER = 3000;                            // ms the sensors keep reading once parked
@@ -85,115 +89,130 @@
     return { g, w, h };
   }
 
-  function drawView(canvas, centre, metresWide) {
-    const { g, w, h } = prepare(canvas);
-    if (!w) return;
-    const k = w / metresWide;                         // pixels per metre
-    const X = (x) => w / 2 + (x - centre[0]) * k;
-    const Y = (y) => h / 2 - (y - centre[1]) * k;
-    const close = metresWide < 10;
-    const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(X(x1), Y(y1)); g.lineTo(X(x2), Y(y2)); g.stroke(); };
+  // the map's canvas is as tall as the map needs, plus its numbers
+  function sizeMap() {
+    const w = map.clientWidth - AXIS.left - AXIS.right;
+    map.style.height = Math.round((w * HALF_H) / HALF_W + AXIS.top + AXIS.bottom) + "px";
+  }
 
-    const grid = close ? 1 : 2;
-    g.lineWidth = 1;
-    g.strokeStyle = GRID;
-    for (let x = -14; x <= 14; x += grid) line(x, -12, x, 12);
-    for (let y = -12; y <= 12; y += grid) line(-14, y, 14, y);
-
-    // view cones, and lines to the landmarks each sensor saw
+  // draw everything into the rectangle [left, top, wide, high], showing metres x0..x1
+  function drawView(g, left, top, wide, high, x0, x1, middleY, step) {
+    const k = wide / (x1 - x0);                       // pixels per metre
+    const pt = clamp(wide / 540, 0.8, 1.3);           // one matplotlib point, in pixels
+    const X = (x) => left + (x - x0) * k;
+    const Y = (y) => top + high / 2 - (y - middleY) * k;
     const { truth, readings, estimates, trails } = sim;
+    const pen = (stroke, width, style = SOLID) => {
+      g.strokeStyle = stroke;
+      g.lineWidth = width * pt;
+      g.setLineDash(style.map((n) => n * width * pt));
+    };
+    const line = (xa, ya, xb, yb) => { g.beginPath(); g.moveTo(X(xa), Y(ya)); g.lineTo(X(xb), Y(yb)); g.stroke(); };
+    const square = (x, y, size) => g.fillRect(X(x) - (size * pt) / 2, Y(y) - (size * pt) / 2, size * pt, size * pt);
+
+    g.save();
+    g.beginPath(); g.rect(left, top, wide, high); g.clip();
+    g.fillStyle = CARD; g.fillRect(left, top, wide, high);
+    const half = high / 2 / k;
+    pen(GRID, 0.8);
+    for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) line(x, middleY - half, x, middleY + half);
+    for (let y = Math.ceil((middleY - half) / step) * step; y <= middleY + half; y += step) line(x0, y, x1, y);
+
+    // each enabled sensor's view cone
     const enabled = enabledSensors();
     const body = E.makeTransform(...truth);
-    const spots = sensors.map((s) => E.transformPoint(body, [s.x, s.y]));
-    sensors.forEach((s, i) => {
-      if (!enabled[i]) return;
-      const facing = -(truth[2] + s.theta), [sx, sy] = spots[i];
-      g.fillStyle = "rgba(255,255,255,.055)";
+    const wedge = (s) => {
+      const facing = -(truth[2] + s.theta), [sx, sy] = E.transformPoint(body, [s.x, s.y]);
       g.beginPath();
-      g.moveTo(X(sx), Y(sy));
-      g.arc(X(sx), Y(sy), s.maxRange * k, facing - s.fov / 2, facing + s.fov / 2);
-      g.fill();
-    });
-    g.strokeStyle = "rgba(255,255,255,.5)";
-    readings.forEach(([i, j]) => { if (enabled[i]) line(...spots[i], ...E.LANDMARKS[j]); });
-
-    // outline of what the sensor being added would see
-    if (adding) {
-      const s = newSensor(), facing = -(truth[2] + s.theta);
-      const [sx, sy] = E.transformPoint(body, [s.x, s.y]);
-      g.fillStyle = g.strokeStyle = COLORS.ekf;
-      g.lineWidth = 1.5; g.setLineDash([6, 4]);
-      g.beginPath();
-      g.moveTo(X(sx), Y(sy));
+      if (s.fov < 2 * Math.PI) g.moveTo(X(sx), Y(sy));
       g.arc(X(sx), Y(sy), s.maxRange * k, facing - s.fov / 2, facing + s.fov / 2);
       g.closePath();
-      g.globalAlpha = 0.12; g.fill();
-      g.globalAlpha = 1; g.stroke();
-      g.setLineDash([]);
-      g.fillRect(X(sx) - 3, Y(sy) - 3, 6, 6);
+      return [sx, sy];
+    };
+    g.fillStyle = "rgba(255,255,255,.07)";
+    const spots = sensors.map((s, i) => { const spot = wedge(s); if (enabled[i]) g.fill(); return spot; });
+
+    // 95% regions
+    const located = ["wheels", "sensors", "ekf"].filter((name) => E.pinnedDown(estimates[name][1]));
+    for (const name of located) {
+      const [pose, P] = estimates[name], e = E.ellipse95(P);
+      g.beginPath();
+      g.ellipse(X(pose[0]), Y(pose[1]), e.major * k, e.minor * k, -e.angle, 0, 2 * Math.PI);
+      g.fillStyle = COLORS[name];
+      g.globalAlpha = 0.12; g.fill(); g.globalAlpha = 1;
+      pen(COLORS[name], 1.5, DOTTED); g.stroke();
     }
 
-    // landmarks
-    const size = clamp(0.24 * k, 5, 14);
-    g.font = "600 " + Math.round(clamp(0.42 * k, 11, 16)) + "px \"Hanken Grotesk\", sans-serif";
+    // what the sensor being added would see
+    let newSpot = null;
+    if (adding) {
+      newSpot = wedge(newSensor());
+      g.fillStyle = COLORS.ekf;
+      g.globalAlpha = 0.14; g.fill(); g.globalAlpha = 1;
+      pen(COLORS.ekf, 1.5, DASHED); g.stroke();
+    }
+
+    // lines to the landmarks each sensor saw, then the landmarks
+    pen("rgba(255,255,255,.55)", 1, DOTTED);
+    readings.forEach(([i, j]) => { if (enabled[i]) line(...spots[i], ...E.LANDMARKS[j]); });
     g.fillStyle = MUTED;
+    g.font = `400 ${Math.round(clamp(8.5 * pt, 10, 12))}px "Hanken Grotesk", sans-serif`;
+    g.textAlign = "left";
+    const size = 4.6 * pt;
     E.LANDMARKS.forEach(([lx, ly], j) => {
       const x = X(lx), y = Y(ly);
-      g.beginPath(); g.moveTo(x, y - size); g.lineTo(x + size, y + size * 0.8); g.lineTo(x - size, y + size * 0.8); g.fill();
-      const right = x + size + 16 > w;
-      g.textAlign = right ? "right" : "left";
-      g.fillText(j, right ? x - size - 3 : x + size + 3, y + 5);
+      g.beginPath(); g.moveTo(x, y - size); g.lineTo(x + size, y + size); g.lineTo(x - size, y + size); g.fill();
+      g.fillText(j, x + 7 * pt, y - 4 * pt);
     });
 
     // paths. Sensors only is separate fixes, not a path, so it gets dots.
-    g.globalAlpha = 0.65;
-    g.lineWidth = close ? 2 : 1.5;
+    g.globalAlpha = 0.7;
     for (const name of ["truth", "wheels", "ekf"]) {
-      g.strokeStyle = COLORS[name];
-      g.setLineDash(name === "wheels" ? [5, 4] : []);
+      pen(COLORS[name], 1.3, STYLE[name] || SOLID);
       g.beginPath();
       trails[name].forEach(([x, y], n) => (n ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
       g.stroke();
     }
-    g.setLineDash([]);
     g.fillStyle = COLORS.sensors;
-    const dot = close ? 4 : 2.5;
-    trails.sensors.forEach(([x, y]) => g.fillRect(X(x) - dot / 2, Y(y) - dot / 2, dot, dot));
+    trails.sensors.forEach(([x, y]) => { g.beginPath(); g.arc(X(x), Y(y), 1.5 * pt, 0, 2 * Math.PI); g.fill(); });
     g.globalAlpha = 1;
+    g.fillStyle = MUTED;
+    spots.forEach((spot, i) => { if (enabled[i]) square(...spot, 5); });
 
-    // the real robot, seen from above
-    const thick = close ? 3 : 2;
-    g.save();
-    g.translate(X(truth[0]), Y(truth[1]));
-    g.rotate(-truth[2]);
-    g.scale(k, k);
-    g.fillStyle = INK;
-    [[-0.27, -0.3], [0.05, -0.3], [-0.27, 0.22], [0.05, 0.22]].forEach(([a, b]) => g.fillRect(a, b, 0.22, 0.08));
-    g.fillStyle = "rgba(16,20,27,.7)"; g.strokeStyle = INK; g.lineWidth = thick / k;
-    g.beginPath(); g.rect(-0.3, -0.22, 0.6, 0.44); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(0.6, 0); g.stroke();
-    g.restore();
-
-    // each estimate: 95% ellipse, a dot, and a line for its heading
-    for (const name of ["wheels", "sensors", "ekf"]) {
-      const [pose, P] = estimates[name];
-      if (!E.pinnedDown(P)) continue;
-      const e = E.ellipse95(P), [x, y, t] = pose;
-      g.fillStyle = g.strokeStyle = COLORS[name];
-      g.lineWidth = thick - 0.5; g.setLineDash([2, 4]);
-      g.beginPath(); g.ellipse(X(x), Y(y), e.major * k, e.minor * k, -e.angle, 0, 2 * Math.PI);
-      g.globalAlpha = 0.12; g.fill();
-      g.globalAlpha = 1; g.stroke();
-      g.lineWidth = thick; g.setLineDash(DASH[name]);
-      g.beginPath(); g.arc(X(x), Y(y), close ? 6 : 3.5, 0, 2 * Math.PI); g.fill();
+    // circle = body, line = which way it faces. The real robot is filled in.
+    const robot = ([x, y, t], ink, width, style) => {
+      g.beginPath(); g.arc(X(x), Y(y), 0.3 * k, 0, 2 * Math.PI);
+      if (!style) { g.globalAlpha = 0.85; g.fillStyle = ink; g.fill(); }
+      pen(ink, width, style || SOLID); g.stroke();
+      g.globalAlpha = 1;
+      pen(ink, width);
       line(x, y, x + 0.6 * Math.cos(t), y + 0.6 * Math.sin(t));
-    }
+    };
+    robot(truth, INK, 2);
+    for (const name of located) robot(estimates[name][0], COLORS[name], WIDTH[name], STYLE[name]);
+    if (newSpot) { g.fillStyle = COLORS.ekf; square(...newSpot, 6); }
+    g.restore();
     g.setLineDash([]);
+    g.strokeStyle = color("line"); g.lineWidth = 1;
+    g.strokeRect(left + 0.5, top + 0.5, wide - 1, high - 1);
   }
 
   function draw() {
-    drawView(map, [0, 0], 2 * HALF_W);
-    drawView(zoom, sim.truth, 4.6);
+    sizeMap();
+    let { g, w, h } = prepare(map);
+    if (!w) return;
+    const wide = w - AXIS.left - AXIS.right, high = h - AXIS.top - AXIS.bottom;
+    drawView(g, AXIS.left, AXIS.top, wide, high, -HALF_W, HALF_W, 0, 2);
+    g.fillStyle = MUTED;
+    g.font = "400 11px \"Hanken Grotesk\", sans-serif";
+    const number = (n) => String(n).replace("-", "\u2212");
+    g.textAlign = "center";
+    for (let x = -10; x <= 10; x += 2) g.fillText(number(x), AXIS.left + ((x + HALF_W) / (2 * HALF_W)) * wide, h - 7);
+    g.textAlign = "right";
+    for (let y = -6; y <= 6; y += 2) g.fillText(number(y), AXIS.left - 6, AXIS.top + (0.5 - y / (2 * HALF_H)) * high + 4);
+
+    ({ g, w, h } = prepare(zoom));
+    drawView(g, 0, 0, w, h, sim.truth[0] - 2.8, sim.truth[0] + 2.8, sim.truth[1], 1);
   }
 
   // ---------- text ----------
@@ -202,6 +221,9 @@
       const text = Number(s.value).toFixed(Number(s.dataset.digits || 0)) + (s.dataset.unit || "");
       document.querySelector(`output[for=${s.id}]`).textContent = text;
       s.setAttribute("aria-valuetext", text);
+      // the handle is 17px wide, so its middle isn't quite at the percentage
+      const part = (s.value - s.min) / (s.max - s.min);
+      s.style.setProperty("--fill", `calc(${part * 100}% + ${(0.5 - part) * 17}px)`);
     });
   }
 
@@ -209,18 +231,22 @@
     for (const name in sim.estimates) {
       const [pose, P] = sim.estimates[name], located = E.pinnedDown(P);
       const [position, heading] = E.poseError(pose, sim.truth);
-      $(name + "-pos").textContent = located ? position.toFixed(2) + " m" : "can't locate";
-      $(name + "-head").textContent = located ? E.deg(heading).toFixed(1) + "°" : "n/a";
+      const pos = $(name + "-pos"), std = (n) => Math.sqrt(Math.max(P[n][n], 0)).toFixed(2);
+      pos.colSpan = located ? 1 : 2;
+      $(name + "-head").hidden = !located;
+      pos.textContent = located ? position.toFixed(2) + " m" : "can't locate";
+      $(name + "-head").textContent = located ? E.deg(heading).toFixed(1) + "°" : "";
+      $(name + "-std").textContent = located ? `${std(0)} / ${std(1)} m` : "";
     }
     const seen = sim.readings.length;
-    $("drive-text").textContent = `Drove ${sim.distance.toFixed(1)} m. ${seen} landmark reading${seen === 1 ? "" : "s"}.`;
+    $("drive-text").textContent = `Drove ${sim.distance.toFixed(1)} m.  ${seen} landmark reading${seen === 1 ? "" : "s"}.`;
 
     // why the sensors alone can't locate the robot right now
     let problem = "";
     if (!E.pinnedDown(sim.estimates.sensors[1])) {
       const landmarks = new Set(sim.readings.map((r) => r[1])).size;
-      problem = "Sensors only can't locate the robot. " + (landmarks === 0 ? "They see no landmarks."
-        : landmarks === 1 ? "They see only one landmark, so the heading is unknown." : "The readings are too noisy.");
+      problem = "Sensors only can't localize the robot.\n" + (landmarks === 0 ? "They see no landmarks."
+        : landmarks === 1 ? "They only see one landmark, so the robot's heading is unknown." : "The readings are too noisy.");
     }
     if ($("problem").textContent !== problem) $("problem").textContent = problem;
   }
@@ -264,7 +290,7 @@
   });
 
   // ---------- adding a sensor ----------
-  // named after the way it points, e.g. "Left sensor" or "45° right sensor"
+  // named after the way it points, e.g. "left" or "45° right"
   function sensorName(degrees) {
     const names = { 0: "front", 90: "left", "-90": "right", 180: "rear", "-180": "rear" };
     const name = names[degrees] || `${Math.abs(degrees)}° ${degrees > 0 ? "left" : "right"}`;
@@ -302,15 +328,10 @@
     box.type = "checkbox";
     box.checked = true;
     box.addEventListener("change", wake);
-    label.append(box, ` ${sensor.name[0].toUpperCase()}${sensor.name.slice(1)} sensor`);
+    label.append(box, " " + sensor.name);
     $("imu").closest("label").before(label);
     sensors.push(sensor);
     boxes.push(box);
-  }
-
-  function removeAddedSensors() {
-    sensors.length = boxes.length = 2;
-    document.querySelectorAll(".check.added").forEach((el) => el.remove());
   }
 
   $("add-sensor").addEventListener("click", () => {
@@ -325,8 +346,11 @@
   // a click, or a tap that didn't turn into a scroll, starts the drive somewhere else
   map.addEventListener("click", (e) => {
     const box = map.getBoundingClientRect();
-    start.x = ((e.clientX - box.left) / box.width - 0.5) * 2 * HALF_W;
-    start.y = (0.5 - (e.clientY - box.top) / box.height) * 2 * HALF_H;
+    const x = (e.clientX - box.left - AXIS.left) / (box.width - AXIS.left - AXIS.right);
+    const y = (e.clientY - box.top - AXIS.top) / (box.height - AXIS.top - AXIS.bottom);
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;     // on the numbers, not the map
+    start.x = (x - 0.5) * 2 * HALF_W;
+    start.y = (0.5 - y) * 2 * HALF_H;
     restart();
   });
   $("controls").addEventListener("submit", (e) => e.preventDefault());
@@ -339,20 +363,11 @@
   }));
   ["front", "rear", "imu"].forEach((id) => $(id).addEventListener("change", wake));
   $("restart").addEventListener("click", restart);
-  $("reset-all").addEventListener("click", () => {
-    $("controls").reset();
-    start.x = E.TRUE_POSE[0]; start.y = E.TRUE_POSE[1];
-    removeAddedSensors();
-    writeSliders();
-    restart();
-    showForm(false);
-  });
-
   new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;
     if (!inView) letGo(); else if (performance.now() < awakeUntil) wake();
   }).observe($("bench"));
-  new ResizeObserver(() => { if (sim) draw(); }).observe(map);
+  new ResizeObserver(() => { if (sim) draw(); }).observe($("bench"));
   if (document.fonts) document.fonts.ready.then(() => { if (sim) draw(); });
   writeSliders();
   restart();

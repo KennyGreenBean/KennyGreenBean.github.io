@@ -54,32 +54,39 @@ h1{font-size:clamp(3.25rem,8vw,6rem);line-height:1;letter-spacing:0;width:max-co
 .next a{font-weight:700;font-size:clamp(1.5rem,2.4vw,2rem);letter-spacing:-.02em}
 .jump{margin-top:.75rem}
 
-/* simulator */
-@media (hover:none) and (pointer:coarse){.keys{display:none}}
-.bench{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:1rem 1.75rem;align-items:start;
-  grid-template-areas:"keys zoom" "field zoom" "field table" "pad table" "controls controls";grid-template-rows:auto auto 1fr auto auto}
-.field{grid-area:field}
-.keys{grid-area:keys}
-.padrow{grid-area:pad}.closeup{grid-area:zoom}.results{grid-area:table}.controls{grid-area:controls}
+/* simulator: laid out like the matplotlib window of the Python version */
+.window-title .top{display:block;padding-block:clamp(1rem,2.5vw,1.75rem) .9rem}
+.window-title h1{font-size:clamp(1.75rem,8.4vw,3.25rem)}
+.window-title .keys{margin-top:.5rem;font-size:1.0625rem}
+.bench{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:0 clamp(1.5rem,4vw,3.25rem);
+  grid-template-areas:"map readout" "pad pad" "controls controls"}
+#map{grid-area:map}.padrow{grid-area:pad}.controls{grid-area:controls}
+.readout{grid-area:readout;display:flex;flex-direction:column;justify-content:space-between}
 canvas{display:block;width:100%}
-#map,#zoom{background:var(--card);border:1px solid var(--line);border-radius:8px}
-#map{aspect-ratio:20/14;cursor:crosshair}
-#zoom{aspect-ratio:1/.82}
-.closeup h2,caption,legend{font-size:1rem;font-weight:700;letter-spacing:0;line-height:1.3;text-align:left;padding:0 0 .5rem}
+#map{cursor:crosshair;touch-action:manipulation;align-self:start}
+#zoom{aspect-ratio:5.6/3.6;margin-bottom:22px}        /* lines up with the bottom of the map, above its numbers */
+.closeup h2{font-size:.9375rem;font-weight:400;letter-spacing:0;color:var(--muted);padding-bottom:.35rem}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{padding:.4rem 0;border-top:1px solid var(--line);text-align:right;font-weight:400}
+th,td{padding:.26rem 0;text-align:right;font-weight:400;white-space:nowrap}
 th:first-child{text-align:left}
-thead th{border:0;font-size:.9375rem;color:var(--muted);padding-top:0}
-tbody th{white-space:nowrap}
-.results .small{margin-top:.5rem}
-.key{display:inline-block;width:26px;height:0;border-top:4px solid;vertical-align:middle;margin-right:.6rem}
-.key.truth{color:var(--truth)}.key.guess{color:var(--guess);border-top-style:dashed}
-.key.solo{color:var(--solo);border-top-style:dashed}.key.ekf{color:var(--ekf)}
-.buttons{display:flex;flex-wrap:wrap;gap:.6rem}
-button{font:600 1rem/1 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid #4a5568;border-radius:6px;min-height:44px;padding:.6rem 1rem;cursor:pointer}
-button:hover{border-color:var(--accent);color:var(--accent-dark)}
-#problem{color:var(--solo);margin-top:.25rem;min-height:3.2em}
-kbd{font:600 .875rem/1 inherit;font-family:inherit;border:1px solid #4a5568;border-radius:4px;padding:.1rem .4rem;background:var(--card);color:var(--ink)}
+thead th{color:var(--muted)}
+thead th:first-child{color:var(--ink);font-weight:700}
+.results{font-size:.9375rem}
+.results p{margin:0;line-height:1.45}
+#problem{color:var(--solo);min-height:3.5em;padding-top:.5rem;white-space:pre-line}
+.note{color:var(--muted);padding-bottom:.75rem}
+@media (min-width:901px){
+  /* the table starts beside the title, as in the window */
+  .window-title .top{padding-right:41%}
+  .results{margin-top:-6.6rem;position:relative}
+}
+.key{display:inline-block;width:32px;height:4px;vertical-align:middle;margin-right:.7rem;background:currentColor}
+.key.truth{color:var(--truth)}.key.ekf{color:var(--ekf)}
+.key.wheels,.key.sensors{background:repeating-linear-gradient(90deg,currentColor 0 13px,transparent 13px 19px)}
+.key.wheels{color:var(--guess)}.key.sensors{color:var(--solo);height:5px}
+button{font:400 1rem/1 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink);background:#222936;border:0;min-height:44px;padding:.6rem 1rem;cursor:pointer}
+button:hover{background:#2d3646}
+button[aria-disabled=true]{color:var(--muted);background:#1b212b;cursor:default}
 /* drive buttons, for screens without a keyboard */
 .padrow{display:none;align-items:center;gap:1.25rem}
 .padrow p{margin:0}
@@ -93,21 +100,31 @@ kbd{font:600 .875rem/1 inherit;font-family:inherit;border:1px solid #4a5568;bord
 #pad [data-drive=right]::before{transform:rotate(90deg)}
 #pad button:active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 @media (hover:none) and (pointer:coarse){.padrow{display:flex}}
-.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem var(--gap);border-top:1px solid var(--line);padding-top:1.5rem}
-fieldset{border:0;margin:0;padding:0;min-width:0}
-fieldset label{display:flex;justify-content:space-between;margin-top:.15rem}
-output{font-weight:600;font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--accent);cursor:pointer}
-fieldset .check{justify-content:flex-start;align-items:center;gap:.6rem;min-height:40px;cursor:pointer}
-input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--accent);margin:0}
-.run{grid-column:1/-1;align-items:center}
+.controls{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.15fr) minmax(0,1fr);gap:1.5rem clamp(1.5rem,4vw,3.25rem);padding-top:1.5rem}
 .controls [hidden]{display:none}
-#sensor-add{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-#sensor-add:hover{background:var(--accent-dark)}
-button[aria-disabled=true]{background:#222936;border-color:#222936;color:#8d97a8;cursor:default}
-.about-sim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem var(--gap);margin-top:2rem;border-top:1px solid var(--line);padding-top:1.5rem}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{font-weight:700;padding:0 0 .6rem}
+.sliders{display:grid;grid-template-columns:auto minmax(60px,1fr) 3.6rem;align-items:center;gap:0 .6rem}
+.sliders label{text-align:right}
+output{color:var(--muted);font-variant-numeric:tabular-nums}
+.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 1rem}
+.stack{display:grid;gap:.9rem;align-content:start}
+/* flat bar with a round handle, like a matplotlib slider. --fill is set in sim.js */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:13px;background:linear-gradient(90deg,var(--accent) var(--fill,50%),#2b3340 0)}
+input[type=range]::-moz-range-track{height:13px;background:#2b3340}
+input[type=range]::-moz-range-progress{height:13px;background:var(--accent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;margin-top:-2px;border-radius:50%;background:var(--ink);border:2px solid var(--accent)}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--ink);border:2px solid var(--accent)}
+.check{display:flex;align-items:center;gap:.7rem;min-height:36px;cursor:pointer}
+input[type=checkbox],input[type=radio]{-webkit-appearance:none;appearance:none;flex:none;width:15px;height:15px;margin:0;border:1.5px solid var(--muted);cursor:pointer}
+input[type=radio]{border-radius:50%}
+input[type=radio]:checked{background:var(--accent)}
+input[type=checkbox]:checked{background:linear-gradient(45deg,transparent 43%,var(--accent) 43% 57%,transparent 57%),linear-gradient(-45deg,transparent 43%,var(--accent) 43% 57%,transparent 57%)}
+.about-sim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem var(--gap);margin-top:2.5rem;border-top:1px solid var(--line);padding-top:1.5rem}
 .about-sim p{margin:0}
 .about-sim a{font-weight:600}
+@media (hover:none) and (pointer:coarse){.keys{display:none}.check{min-height:42px}input[type=range]{height:42px}}
 
 /* projects: title on the left, work on the right */
 .project{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1.25rem var(--gap);border-top:1px solid var(--line);padding-block:clamp(1.75rem,4vw,3rem)}
@@ -149,16 +166,17 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 
 @media (min-width:901px){.under>.copy{position:sticky;top:1.5rem;align-self:start}}
 @media (max-width:900px){
+  .controls{grid-template-columns:minmax(0,1fr)}
   .top,.project,.vex-intro,.about-sim{grid-template-columns:minmax(0,1fr)}
-  .bench{grid-template-columns:minmax(0,1fr);grid-template-areas:"keys" "field" "pad" "zoom" "table" "controls";grid-template-rows:none}
-  .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .closeup{max-width:520px;width:100%}
+  .bench{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "pad" "readout" "controls"}
+  .padrow{padding-block:1rem}.results{padding-top:.75rem}#problem{min-height:3.4em}
 }
 @media (max-width:640px){.cards{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){
-  .field{margin-inline:calc(-1*var(--gap))}
-  #map{border-radius:0;border-inline:0}
-  .controls,    /* clips swipe sideways, running off the edge of the screen */
+  .results{font-size:.875rem}
+  .key{width:19px;margin-right:.45rem}
+  .sliders{grid-template-columns:minmax(0,8.6rem) minmax(60px,1fr) 3.4rem}
+  /* clips swipe sideways, running off the edge of the screen */
   .clips{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(-1*var(--gap));padding-inline:var(--gap);scroll-padding-inline:var(--gap);gap:.75rem;scrollbar-width:none}
   .clip{flex:0 0 84%;scroll-snap-align:start}
   .under .row:last-child,.push .row,.spin .row{flex-direction:column}
@@ -193,4 +211,5 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
   .menu{view-transition-name:menu}
   html{scroll-behavior:smooth}
 }
+@media (max-width:350px){.results{font-size:.8rem}}
 @media print{.rise{opacity:1;transform:none}.particles h1{color:inherit}.hero canvas,.follower,.ring{display:none}}

@@ -10,8 +10,12 @@
 *{box-sizing:border-box}
 html{color-scheme:dark;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 "Hanken Grotesk",system-ui,sans-serif}
-/* waypoint cursor: marks where the little robot will drive. Links and buttons keep the hand. */
-@media (hover:hover) and (pointer:fine){html{cursor:url(../img/waypoint.png) 12 30,auto;cursor:image-set(url(../img/waypoint.png) 1x,url(../img/waypoint-2x.png) 2x) 12 30,auto}}
+/* waypoint pin: marks where the little robot will drive. It turns white over anything clickable. */
+@media (hover:hover) and (pointer:fine){
+  html{cursor:url(../img/waypoint.png) 12 30,auto;cursor:image-set(url(../img/waypoint.png) 1x,url(../img/waypoint-2x.png) 2x) 12 30,auto}
+  a,button,label,input{cursor:url(../img/waypoint-click.png) 12 30,pointer!important;cursor:image-set(url(../img/waypoint-click.png) 1x,url(../img/waypoint-click-2x.png) 2x) 12 30,pointer!important}
+  #map,button[aria-disabled=true]{cursor:url(../img/waypoint.png) 12 30,auto!important;cursor:image-set(url(../img/waypoint.png) 1x,url(../img/waypoint-2x.png) 2x) 12 30,auto!important}
+}
 .wrap{width:min(1180px,100% - 2*var(--gap));margin-inline:auto}
 h1,h2,h3,h4,h5,p,ul,figure,table{margin:0}
 h1,h2,h3,h4,h5{font-weight:700;line-height:1.12;letter-spacing:-.02em;text-wrap:balance}

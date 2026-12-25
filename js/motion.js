@@ -160,7 +160,7 @@
     const RADIUS = 22;      // nothing on the robot reaches further than this from its centre
     const CLEAR = 25;       // distance the planner keeps from every element
     const STOP = 40;        // parks this far from the pointer in open space
-    const PACE = 0.8;       // overall speed
+    const PACE = 0.96;      // overall speed
     const LIMIT = 1000;     // ms the robot may keep driving after the pointer reaches an element
     const CELL = 12;        // planning grid, px
     const SIDE = 48;        // the robot may slip off screen this far to get around things
@@ -169,7 +169,7 @@
     const r = { x: 0, y: 0, t: 0, speed: 0 };
     let width = 0, height = 0, frame = 0, last = 0, owed = 0;
     let boxes = [], boxesAt = -1e9, grid = null;
-    let pointer = null, stop = STOP, path = null, trail = [], stale = false, stuck = 0, retries = 0;
+    let pointer = null, stop = STOP, path = null, trail = [], stale = false, stuck = 0, retries = 0, blind = 0;
     let on = [];            // the elements the pointer is on
     let deadline = Infinity; // when to be parked, once the pointer is on an element
 
@@ -272,7 +272,7 @@
       path = [];
       for (let i = goal; ; i = from[i]) { path.push([grid.x(i), grid.y(i)]); if (i === start) break; }
       path.reverse();
-      stuck = 0;
+      stuck = blind = 0;
     }
 
     function clearLine(x0, y0, x1, y1) {
@@ -302,11 +302,14 @@
       if (aim > 0) path.splice(0, aim);
       else if (path.length > 1 && Math.hypot(path[0][0] - r.x, path[0][1] - r.y) < 4) path.shift();
       const [ax, ay] = path[0], d = Math.hypot(ax - r.x, ay - r.y);
+      // drifted off the line and something is in the way now: plan again from here
+      blind = aim === 0 && d > 2 * CELL && !clearLine(r.x, r.y, ax, ay) ? blind + 1 : 0;
+      if (blind > 6) { stale = true; blind = 0; }
 
       let turn = Math.atan2(ay - r.y, ax - r.x) - r.t;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       // turn on the spot for sharp corners, like a tank drive
-      const goal = Math.abs(turn) > 0.5 ? 0 : clamp(Math.min(room, Math.max(d, path.length > 1 ? 60 : 0)) * 0.06, 0.15, 10) * Math.cos(turn) * PACE;
+      const goal = Math.abs(turn) > 0.35 ? 0 : clamp(Math.min(room, Math.max(d, path.length > 1 ? 60 : 0)) * 0.06, 0.15, 10) * Math.cos(turn) * PACE;
       r.speed += (goal - r.speed) * (goal < r.speed ? 0.25 : 0.12);
       r.speed = Math.min(r.speed, 10 * PACE * ease);
       r.t += clamp(turn * 0.25, -0.16, 0.16) * PACE * ease;

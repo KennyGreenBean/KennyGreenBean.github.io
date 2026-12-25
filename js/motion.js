@@ -171,7 +171,7 @@
 
     // ---- obstacles: the real extent of text, pictures and controls ----
     // not the page title: the robot is allowed to drive through that one
-    const TEXT = "h2, h3, h4, p, li, legend, label, caption, .label";
+    const TEXT = "h2, h3, h4, p, li, legend, label, caption, figcaption, .label";
     const BLOCKS = "img, video, .clip, .card, svg, table, button, input, #map, #zoom, #plan, .driver";
     function findBoxes() {
       boxesAt = performance.now();

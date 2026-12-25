@@ -142,6 +142,7 @@ input[type=checkbox]:checked{background:linear-gradient(45deg,transparent 43%,va
 .demo{padding-bottom:clamp(2rem,5vw,4rem)}
 #plan{height:clamp(320px,46vw,540px);background:var(--card);border:1px solid var(--line);margin-block:.6rem .5rem}
 .demo-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1.75rem;margin-top:.5rem}
+.key-list{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.3rem 1.75rem}
 .demo-controls button{margin-left:auto}
 .swatch{display:inline-block;width:14px;height:14px;margin-right:.5rem;vertical-align:-2px}
 .swatch.near{background:color-mix(in srgb,var(--guess) 45%,var(--card))}

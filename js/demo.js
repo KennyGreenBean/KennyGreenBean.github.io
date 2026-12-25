@@ -65,7 +65,7 @@
     order = []; planned = []; shown = 0;
     refused = Planner.isBlocked(grid, target.x, target.y);
     if (refused) {
-      say("Too close to a block, so Gerald stays put.");
+      say("Too close to a block.");
       draw();
       return;
     }
@@ -73,7 +73,7 @@
     refused = !robot.path;
     planned = refused ? [] : robot.path.slice();
     const searched = `Searched ${order.length.toLocaleString("en")} squares and found `;
-    say(searched + (refused ? "no way there, so Gerald stays put." : `a route ${planned.length} squares long.`));
+    say(searched + (refused ? "no way there." : `a route ${planned.length} squares long.`));
     if (reducedMotion.matches) {                            // no animation: show the result
       shown = order.length;
       for (let n = 0; n < 5000 && robot.step(boxes(), target); n++) if (robot.stale) plan();

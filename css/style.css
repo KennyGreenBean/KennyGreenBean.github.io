@@ -150,7 +150,9 @@ input[type=checkbox]:checked{background:linear-gradient(45deg,transparent 43%,va
 .swatch.route{background:var(--solo);width:8px;height:8px;margin:0 .65rem 0 3px;vertical-align:1px}
 .demo h2{font-size:clamp(1.5rem,2.4vw,2rem);margin:clamp(2rem,5vw,3.5rem) 0 1.25rem}
 .steps{list-style-position:inside;margin:0 0 1.75rem;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem var(--gap)}
-.steps li{border-top:1px solid var(--line);padding-top:.9rem;font-weight:700}
+.steps li{font-weight:700}
+/* gaps wide enough for the cursor robot to drive between the steps (it needs about 75px) */
+@media (min-width:901px){.demo .steps{gap:5.25rem 5.25rem;margin-block:3rem 4rem}}
 .steps h3{display:inline;font-size:1.125rem;letter-spacing:0}
 .steps p{font-weight:400;margin-top:.35rem}
 .with-touch{display:none}

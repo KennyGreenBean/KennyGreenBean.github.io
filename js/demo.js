@@ -14,6 +14,7 @@
   const robot = new Planner.Robot(0.6);
   let width = 0, height = 0, blocks = [], walls = [], grid = null;
   let target = null, order = [], shown = 0, planned = [];   // the last search and its route
+  let refused = false;                                      // was it last sent somewhere it can't go?
   let searchStart = 0, seed = 7, frame = 0, last = 0, owed = 0;
 
   // ---------- a random layout of blocks ----------
@@ -36,29 +37,43 @@
       blocks.push([x, y, x + w, y + h]);
     }
     grid = Planner.makeGrid(boxes(), 0, 0, width, height);
+    robot.grid = grid;
     order = []; planned = []; shown = 0; target = null;
     robot.halt();
-    robot.trail = [];
+    robot.trail = []; refused = false;
     Object.assign(robot, { x: 40, y: height - 40, t: 0 });
   }
   const boxes = () => blocks.concat(walls);
 
   // ---------- plan and drive ----------
+  // plans a route to the target and returns the squares searched. Without a way there,
+  // the robot is left standing where it is.
   function plan() {
     const start = Planner.nearest(grid, robot.x, robot.y, (i) => !grid.blocked[i]);
+    const goal = Planner.nearest(grid, target.x, target.y, (i) => !grid.blocked[i]);
     const found = Planner.search(grid, start);
-    const goal = Planner.nearest(grid, target.x, target.y, (i) => found.from[i] >= 0);
-    robot.follow(Planner.route(grid, found.from, goal));
+    if (found.from[goal] < 0) robot.halt();
+    else robot.follow(Planner.route(grid, found.from, goal));
     return found.order;
   }
   function send(x, y) {
-    target = { x: Math.min(width, Math.max(0, x)), y: Math.min(height, Math.max(0, y)) };
-    robot.speed = 0;
+    const say = (text) => { $("plan-text").textContent = text; };
+    target = { x: Math.min(width - 1, Math.max(0, x)), y: Math.min(height - 1, Math.max(0, y)) };
+    robot.halt();
     robot.retries = 0;
     robot.trail = [];
+    order = []; planned = []; shown = 0;
+    refused = Planner.isBlocked(grid, target.x, target.y);
+    if (refused) {
+      say("Too close to a block, so the robot stays where it is.");
+      draw();
+      return;
+    }
     order = plan();
-    planned = robot.path.slice();
-    $("plan-text").textContent = `Searched ${order.length.toLocaleString("en")} squares and found a route ${planned.length} squares long.`;
+    refused = !robot.path;
+    planned = refused ? [] : robot.path.slice();
+    const searched = `Searched ${order.length.toLocaleString("en")} squares and found `;
+    say(searched + (refused ? "no way there, so the robot stays where it is." : `a route ${planned.length} squares long.`));
     if (reducedMotion.matches) {                            // no animation: show the result
       shown = order.length;
       for (let n = 0; n < 5000 && robot.step(boxes(), target); n++) if (robot.stale) plan();
@@ -115,7 +130,7 @@
     }
     if (target) {                                           // a pin where it was sent
       const { x, y } = target;
-      g.fillStyle = COLORS.accent; g.strokeStyle = COLORS.ink; g.lineWidth = 2;
+      g.fillStyle = refused ? ORANGE : COLORS.accent; g.strokeStyle = COLORS.ink; g.lineWidth = 2;
       g.beginPath(); g.moveTo(x, y); g.lineTo(x - 7, y - 14); g.arc(x, y - 18, 8, Math.PI * 0.83, Math.PI * 0.17); g.closePath(); g.fill(); g.stroke();
       g.fillStyle = COLORS.ink; g.beginPath(); g.arc(x, y - 18, 2.6, 0, 2 * Math.PI); g.fill();
     }

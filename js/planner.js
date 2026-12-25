@@ -68,11 +68,17 @@
     return path.reverse();
   }
 
+  // is a point on a square marked as too close to an obstacle?
+  const isBlocked = (grid, x, y) => {
+    const c = Math.floor((x - grid.left) / CELL), row = Math.floor((y - grid.top) / CELL);
+    return c < 0 || row < 0 || c >= grid.cols || row >= grid.rows || Boolean(grid.blocked[row * grid.cols + c]);
+  };
+
   // can the robot go straight from one point to another?
-  function clearLine(boxes, x0, y0, x1, y1) {
+  function clearLine(solid, x0, y0, x1, y1) {
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5);
     for (let k = 1; k <= n; k++)
-      if (hits(boxes, x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, RADIUS + 1)) return false;
+      if (solid(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, RADIUS + 1)) return false;
     return true;
   }
 
@@ -80,6 +86,7 @@
   class Robot {
     constructor(pace = 1) {
       Object.assign(this, { x: 0, y: 0, t: 0, speed: 0, pace, path: null, trail: [] });
+      this.grid = null;        // set this to also keep its centre off every blocked square
       this.stale = false;      // true when it wants a new path
       this.stuck = this.blind = this.retries = 0;
     }
@@ -102,6 +109,7 @@
       const { path } = this;
       if (!path) return false;
       if (ease === 0) return this.halt();
+      const solid = (x, y, gap) => hits(boxes, x, y, gap) || (this.grid !== null && isBlocked(this.grid, x, y));
       const end = path[path.length - 1];
       const left = Math.hypot(end[0] - this.x, end[1] - this.y);
       const toTarget = target ? Math.hypot(target.x - this.x, target.y - this.y) : Infinity;
@@ -112,12 +120,12 @@
       // aim at the furthest point of the path in plain sight
       let aim = 0;
       for (let k = path.length - 1; k > 0; k -= k > 24 ? 4 : 1)
-        if (clearLine(boxes, this.x, this.y, path[k][0], path[k][1])) { aim = k; break; }
+        if (clearLine(solid, this.x, this.y, path[k][0], path[k][1])) { aim = k; break; }
       if (aim > 0) path.splice(0, aim);
       else if (path.length > 1 && Math.hypot(path[0][0] - this.x, path[0][1] - this.y) < 4) path.shift();
       const [ax, ay] = path[0], d = Math.hypot(ax - this.x, ay - this.y);
       // drifted off the line and something is in the way now: plan again from here
-      this.blind = aim === 0 && d > 2 * CELL && !clearLine(boxes, this.x, this.y, ax, ay) ? this.blind + 1 : 0;
+      this.blind = aim === 0 && d > 2 * CELL && !clearLine(solid, this.x, this.y, ax, ay) ? this.blind + 1 : 0;
       if (this.blind > 6) { this.stale = true; this.blind = 0; }
 
       let turn = Math.atan2(ay - this.y, ax - this.x) - this.t;
@@ -131,9 +139,9 @@
       const move = Math.min(this.speed, d), { x, y } = this;
       const nx = x + Math.cos(this.t) * move, ny = y + Math.sin(this.t) * move;
       // last line of defence: slide along an obstacle rather than onto it
-      if (hits(boxes, x, y, RADIUS) || !hits(boxes, nx, ny, RADIUS)) { this.x = nx; this.y = ny; }
-      else if (!hits(boxes, nx, y, RADIUS)) this.x = nx;
-      else if (!hits(boxes, x, ny, RADIUS)) this.y = ny;
+      if (solid(x, y, RADIUS) || !solid(nx, ny, RADIUS)) { this.x = nx; this.y = ny; }
+      else if (!solid(nx, y, RADIUS)) this.x = nx;
+      else if (!solid(x, ny, RADIUS)) this.y = ny;
 
       this.stuck = Math.hypot(this.x - x, this.y - y) < 0.05 && Math.abs(turn) < 0.5 ? this.stuck + 1 : 0;
       if (this.stuck > 30) {
@@ -168,5 +176,5 @@
     }
   }
 
-  root.Planner = { RADIUS, CLEAR, CELL, hits, makeGrid, nearest, search, route, Robot };
+  root.Planner = { RADIUS, CLEAR, CELL, hits, isBlocked, makeGrid, nearest, search, route, Robot };
 })(globalThis);

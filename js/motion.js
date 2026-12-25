@@ -1,0 +1,263 @@
+/*
+  motion.js: page animations. Decoration only: without this file, or with
+  reduced motion turned on, everything on the page is still visible and works.
+*/
+(function () {
+  "use strict";
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  if (reduced.matches || matchMedia("(forced-colors: active)").matches) return;
+  // if the setting changes while the page is open, reload into the still version
+  reduced.addEventListener("change", () => location.reload());
+
+  const root = document.documentElement;
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  // ---------- header: name made of particles, plus a robot that follows the pointer ----------
+  function header() {
+    const hero = document.querySelector(".hero");
+    const title = hero.querySelector("h1");
+    const canvas = hero.querySelector("canvas");
+    const g = canvas.getContext("2d");
+    const CREAM = "#f4f4f1", ACCENTS = ["#ffd21f", "#6fb4ff", CREAM, CREAM];
+    let width = 0, height = 0, dot = 3, particles = [], pointer = null;
+    let frame = 0, last = 0, visible = true;
+    const robot = { x: -40, y: 0, t: 0, speed: 0, target: null, trail: [] };
+
+    // sample the real heading, so the particles sit exactly on the text
+    function build(scatter) {
+      const box = hero.getBoundingClientRect(), ratio = window.devicePixelRatio || 1;
+      width = box.width; height = box.height;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      g.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const text = range.getBoundingClientRect(), style = getComputedStyle(title);
+      const size = parseFloat(style.fontSize);
+      dot = size > 90 ? 3 : 2;
+      const w = Math.ceil(text.width), h = Math.ceil(text.height);
+      const sample = document.createElement("canvas");
+      sample.width = w; sample.height = h;
+      const s = sample.getContext("2d", { willReadFrequently: true });
+      s.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
+      s.fillText(title.textContent, 0, s.measureText("K").fontBoundingBoxAscent);
+      const alpha = s.getImageData(0, 0, w, h).data;
+      const old = particles;
+      particles = [];
+      for (let y = 0; y < h; y += dot) {
+        for (let x = 0; x < w; x += dot) {
+          if (alpha[4 * (Math.min(h - 1, y + 1) * w + Math.min(w - 1, x + 1)) + 3] < 110) continue;
+          const hx = text.left - box.left + x, hy = text.top - box.top + y;
+          particles.push({ hx, hy, x: hx, y: hy, vx: 0, vy: 0,
+            pull: 0.035 + 0.04 * Math.random(), color: ACCENTS[particles.length % 4] });
+        }
+      }
+      if (scatter) burst(size * 0.9, 0);
+      else if (!old.length) burst(0, 0);
+    }
+
+    function burst(spread, kick) {
+      for (const p of particles) {
+        const a = Math.random() * 2 * Math.PI, r = Math.sqrt(-2 * Math.log(1 - Math.random()));
+        p.x += Math.cos(a) * r * spread;
+        p.y += Math.sin(a) * r * spread * 0.6;
+        p.vx += Math.cos(a) * r * kick;
+        p.vy += Math.sin(a) * r * kick;
+      }
+    }
+
+    // returns true while anything is still moving
+    function step() {
+      let moving = false;
+      const reach = clamp(title.offsetHeight * 0.55, 34, 70);
+      for (const p of particles) {
+        if (pointer) {
+          const dx = p.x - pointer.x, dy = p.y - pointer.y, d = Math.hypot(dx, dy);
+          if (d < reach && d > 0) {
+            const push = (1 - d / reach) * 3.2;
+            p.vx += (dx / d) * push; p.vy += (dy / d) * push;
+          }
+        }
+        p.vx = (p.vx + (p.hx - p.x) * p.pull) * 0.82;
+        p.vy = (p.vy + (p.hy - p.y) * p.pull) * 0.82;
+        p.x += p.vx; p.y += p.vy;
+        if (Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.hx - p.x) + Math.abs(p.hy - p.y) > 0.08) moving = true;
+        else { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; }
+      }
+      const r = robot;
+      if (r.target) {
+        const dx = r.target.x - r.x, dy = r.target.y - r.y, d = Math.hypot(dx, dy);
+        let turn = Math.atan2(dy, dx) - r.t;
+        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        const goal = d > r.target.stop ? clamp(d * 0.03, 0.8, 4.5) * Math.max(0.12, Math.cos(turn)) : 0;
+        r.speed += (goal - r.speed) * 0.12;
+        if (d > r.target.stop) r.t += clamp(turn * 0.12, -0.09, 0.09);
+        r.x += Math.cos(r.t) * r.speed; r.y += Math.sin(r.t) * r.speed;
+        const tail = r.trail[r.trail.length - 1];
+        if (!tail || Math.hypot(tail[0] - r.x, tail[1] - r.y) > 12) {
+          r.trail.push([r.x, r.y]);
+          if (r.trail.length > 45) r.trail.shift();
+        }
+        if (d > r.target.stop || r.speed > 0.05) moving = true;
+      }
+      return moving;
+    }
+
+    function draw() {
+      g.clearRect(0, 0, width, height);
+      // odometry trail
+      g.fillStyle = "#ffd21f";
+      robot.trail.forEach(([x, y], n) => {
+        g.globalAlpha = 0.45 * (n + 1) / robot.trail.length;
+        g.fillRect(x - 2, y - 2, 4, 4);
+      });
+      g.globalAlpha = 0.6;
+      g.save();
+      g.translate(robot.x, robot.y); g.rotate(robot.t);
+      g.fillStyle = "#1b1c1e";
+      [[-15, -17], [3, -17], [-15, 12], [3, 12]].forEach(([x, y]) => g.fillRect(x, y, 12, 5));
+      g.fillStyle = "#6a6d71"; g.strokeStyle = CREAM; g.lineWidth = 2;
+      g.fillRect(-17, -12, 34, 24); g.strokeRect(-17, -12, 34, 24);
+      g.strokeStyle = "#ffd21f"; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(26, 0); g.stroke();
+      g.restore();
+      g.globalAlpha = 1;
+      const size = dot - 0.4;
+      let color = "";
+      for (const p of particles) {
+        const c = Math.abs(p.x - p.hx) + Math.abs(p.y - p.hy) > 5 ? p.color : CREAM;
+        if (c !== color) g.fillStyle = color = c;
+        g.fillRect(p.x, p.y, size, size);
+      }
+    }
+
+    function tick(now) {
+      frame = 0;
+      // fixed 60 Hz steps, so fast screens don't run faster
+      let moving = true, steps = clamp(Math.round((now - last) / 16.7), 0, 4);
+      if (steps) last = now;
+      while (steps-- > 0) moving = step();
+      draw();
+      if (moving && visible) frame = requestAnimationFrame(tick);
+    }
+    function wake() {
+      if (!frame && visible) { last = performance.now() - 17; frame = requestAnimationFrame(tick); }
+    }
+
+    const local = (e) => {
+      const box = hero.getBoundingClientRect();
+      return { x: e.clientX - box.left, y: e.clientY - box.top };
+    };
+    hero.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      pointer = local(e);
+      robot.target = { ...pointer, stop: 70 };
+      wake();
+    });
+    hero.addEventListener("pointerleave", () => { pointer = null; wake(); });
+    hero.addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;
+      const at = local(e);
+      robot.target = { ...at, stop: 70 };
+      if (e.target === title) burst(0, 13);
+      wake();
+    });
+
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); }).observe(hero);
+
+    build(true);
+    robot.y = height - 30;
+    robot.target = { x: width * (width > 900 ? 0.72 : 0.8), y: height - 34, stop: 12 };
+    root.classList.add("particles");
+    draw();
+    wake();
+    let known = width;
+    new ResizeObserver(() => {
+      const w = hero.clientWidth;
+      if (w === known && Math.abs(hero.clientHeight - height) < 1) return;
+      known = w;
+      build(false);
+      robot.x = Math.min(robot.x, width - 40); robot.y = Math.min(robot.y, height - 30);
+      robot.trail = []; robot.target = null;
+      draw(); wake();
+    }).observe(hero);
+  }
+
+  // ---------- sections rise in as they enter the screen ----------
+  function reveals() {
+    const groups = [".about-sim > p", ".tape", ".vex-intro", ".panel", ".panel figure", ".clips video"];
+    const observer = new IntersectionObserver((entries) => {
+      entries.filter((e) => e.isIntersecting).forEach((e, n) => {
+        e.target.style.transitionDelay = Math.min(n, 4) * 80 + "ms";
+        e.target.classList.add("in");
+        observer.unobserve(e.target);
+      });
+    }, { rootMargin: "0px 0px -6% 0px" });
+    document.querySelectorAll(groups.join(",")).forEach((el) => {
+      // anything already on screen stays put
+      if (el.getBoundingClientRect().top < innerHeight) return;
+      el.classList.add("rise");
+      observer.observe(el);
+    });
+  }
+
+  // ---------- a robot drives along each checker strip as the page scrolls ----------
+  function drivers() {
+    const strips = [...document.querySelectorAll("body > .checker, main > .checker")].map((strip) => {
+      const robot = document.createElement("span");
+      robot.className = "driver";
+      strip.append(robot);
+      return { strip, robot };
+    });
+    let queued = false;
+    const place = () => {
+      queued = false;
+      for (const { strip, robot } of strips) {
+        const box = strip.getBoundingClientRect();
+        if (box.bottom < -40 || box.top > innerHeight + 40) continue;
+        const progress = clamp(1 - box.top / innerHeight, 0, 1);
+        robot.style.transform = `translateX(${progress * (box.width - 64)}px)`;
+      }
+    };
+    const queue = () => { if (!queued) { queued = true; requestAnimationFrame(place); } };
+    addEventListener("scroll", queue, { passive: true });
+    addEventListener("resize", queue);
+    place();
+  }
+
+  // ---------- ring around the mouse pointer ----------
+  function cursor() {
+    const ring = document.createElement("div");
+    ring.className = "ring";
+    ring.setAttribute("aria-hidden", "true");
+    document.body.append(ring);
+    let x = 0, y = 0, tx = 0, ty = 0, frame = 0, shown = false;
+    const follow = () => {
+      x += (tx - x) * 0.25; y += (ty - y) * 0.25;
+      ring.style.transform = `translate(${x}px, ${y}px)`;
+      frame = Math.abs(tx - x) + Math.abs(ty - y) > 0.2 ? requestAnimationFrame(follow) : 0;
+    };
+    addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      tx = e.clientX; ty = e.clientY;
+      const over = e.target.closest ? e.target : document.body;
+      // the field and the sliders need a clear view of the pointer
+      const show = !over.closest("#map, input, video");
+      if (!shown && show) { x = tx; y = ty; }
+      shown = show;
+      ring.classList.toggle("on", show);
+      ring.classList.toggle("big", Boolean(over.closest("a, button, label, h1")));
+      if (!frame) frame = requestAnimationFrame(follow);
+    }, { passive: true });
+    document.documentElement.addEventListener("mouseleave", () => { shown = false; ring.classList.remove("on"); });
+  }
+
+  root.classList.add("motion");
+  reveals();
+  drivers();
+  if (finePointer) cursor();
+  // the heading font has to be loaded before it can be sampled
+  document.fonts.load('700 100px "Barlow Condensed"', "Kenny Shi").then(header, header);
+})();

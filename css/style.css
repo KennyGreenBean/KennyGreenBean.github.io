@@ -57,7 +57,7 @@ h1{font-size:clamp(3.25rem,8vw,6rem);line-height:1;letter-spacing:0;width:max-co
 /* simulator */
 @media (hover:none) and (pointer:coarse){.keys{display:none}}
 .bench{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:1rem 1.75rem;align-items:start;
-  grid-template-areas:"keys zoom" "field zoom" "field table" "pad table" "controls controls"}
+  grid-template-areas:"keys zoom" "field zoom" "field table" "pad table" "controls controls";grid-template-rows:auto auto 1fr auto auto}
 .field{grid-area:field}
 .keys{grid-area:keys}
 .padrow{grid-area:pad}.closeup{grid-area:zoom}.results{grid-area:table}.controls{grid-area:controls}
@@ -150,7 +150,7 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 @media (min-width:901px){.under>.copy{position:sticky;top:1.5rem;align-self:start}}
 @media (max-width:900px){
   .top,.project,.vex-intro,.about-sim{grid-template-columns:minmax(0,1fr)}
-  .bench{grid-template-columns:minmax(0,1fr);grid-template-areas:"keys" "field" "pad" "zoom" "table" "controls"}
+  .bench{grid-template-columns:minmax(0,1fr);grid-template-areas:"keys" "field" "pad" "zoom" "table" "controls";grid-template-rows:none}
   .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
   .closeup{max-width:520px;width:100%}
 }

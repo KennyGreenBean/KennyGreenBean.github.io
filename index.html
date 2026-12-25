@@ -7,9 +7,9 @@
 <meta name="description" content="Kenny Shi, first-year Engineering Science student at the University of Toronto, working on how robots figure out where they are.">
 <meta property="og:title" content="Kenny Shi | Robotics projects">
 <meta property="og:description" content="A live 2D localization simulator, rover localization, VEX robots and personal projects.">
-<meta name="theme-color" content="#4c4e51">
+<meta name="theme-color" content="#f6f7f9">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/HankenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -37,17 +37,16 @@
 <section class="wrap sim" aria-labelledby="sim-title">
   <div class="sim-head">
     <h2 id="sim-title">2D localization simulator</h2>
-    <p>The robot can't see its true pose. It starts with a rough guess, then uses noisy distance and angle readings to known landmarks. I wrote an extended Kalman filter (EKF) that combines the two. <span class="mouse-only">Click the field to move the robot, and drag to turn it.</span><span class="touch-only">Tap the field to move the robot, and turn it with the heading slider.</span></p>
+    <p>The robot can't see its true pose. It starts with a rough guess, then uses noisy distance and angle readings to known landmarks. I wrote an extended Kalman filter (EKF) that combines the two. <span class="mouse-only">Click the map to move the robot, and drag to turn it.</span><span class="touch-only">Tap the map to move the robot, and turn it with the heading slider.</span></p>
   </div>
 
   <noscript><p class="note">The simulator needs JavaScript. The Python version is <a href="https://github.com/KennyGreenBean/2d-robot-sim">on GitHub</a>.</p></noscript>
 
   <div class="bench" id="bench">
     <div class="field">
-      <div class="checker" aria-hidden="true"></div>
-      <canvas id="map" tabindex="0" role="application" aria-label="Field map with the robot and 10 landmarks" aria-describedby="map-help"></canvas>
+      <canvas id="map" tabindex="0" role="application" aria-label="Map with the robot and 10 landmarks" aria-describedby="map-help"></canvas>
     </div>
-    <p id="map-help" class="keys">Keyboard: focus the field, then use the arrow keys to move and Shift with left or right to turn.</p>
+    <p id="map-help" class="keys">Keyboard: focus the map, then use the arrow keys to move and Shift with left or right to turn.</p>
 
     <div class="stepper" role="group" aria-label="Step through the readings">
       <div class="buttons">
@@ -120,27 +119,29 @@
   </div>
 </section>
 
-<div class="checker" aria-hidden="true"></div>
+<div class="track" aria-hidden="true"></div>
 
 <section class="wrap" aria-labelledby="robotics-title">
-  <h2 id="robotics-title" class="tape">Robotics</h2>
+  <h2 id="robotics-title" class="title">Robotics</h2>
 
-  <article class="panel rsx">
+  <article class="project rsx">
     <div class="copy">
       <h3>Rover localization</h3>
       <p class="when">Robotics for Space Exploration (RSX), since September 2026. In progress.</p>
+    </div>
+    <div class="rsx-body"><div>
       <p>RSX is U of T's rover team, and it competes in the University Rover Challenge. I'm on the Localization and Mapping subteam.</p>
       <p>I'm working on the frame transforms between <code>base_link</code> and <code>world</code>, so odometry and GPS share one frame. I'm also building a Kalman filter in ROS 2 that fuses GPS and odometry to correct drift.</p>
     </div>
     <svg class="frames" viewBox="0 0 420 260" role="img" aria-label="Diagram: a transform links the world frame to the rover's base_link frame.">
-      <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#fff"/></marker></defs>
-      <g fill="none" stroke="#fff" stroke-width="4">
+      <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="4">
         <path d="M60 210v-90" marker-end="url(#tip)"/><path d="M60 210h90" marker-end="url(#tip)"/>
-        <path d="M78 194Q150 90 268 102" stroke-width="3" stroke-dasharray="4 8" marker-end="url(#tip)"/>
+        <path d="M78 194Q150 90 268 102" stroke-width="3" stroke-dasharray="4 8" stroke="var(--accent)" marker-end="url(#tip)"/>
         <g transform="translate(300 110) rotate(-28)"><rect x="-38" y="-26" width="76" height="52" stroke-width="3"/><path d="M-30-34h20M10-34h20M-30 34h20M10 34h20" stroke-width="9"/><path d="M0 0h84" marker-end="url(#tip)"/><path d="M0 0v-74" marker-end="url(#tip)"/></g>
       </g>
-      <g fill="#fff"><circle cx="60" cy="210" r="6"/><circle cx="300" cy="110" r="6"/><text x="40" y="244">world</text><text x="270" y="190">base_link</text></g>
-    </svg>
+      <g fill="currentColor"><circle cx="60" cy="210" r="6"/><circle cx="300" cy="110" r="6"/><text x="40" y="244">world</text><text x="270" y="190">base_link</text></g>
+    </svg></div>
   </article>
 
   <div class="vex-intro">
@@ -148,14 +149,14 @@
     <p>Seven seasons as team captain, 20+ robots, 50+ awards, and six World Championship qualifications in a row. <a href="https://github.com/KennyGreenBean/VEX-Robotics">Robot code on GitHub</a></p>
   </div>
 
-  <article class="panel push">
+  <article class="project push">
     <div class="copy">
-      <p class="plate"><span class="sr">Team </span>8433W</p>
       <h4>Push Back</h4>
-      <p class="when">2025-26</p>
+      <p class="when">2025-26, team 8433W</p>
       <p>The code is C++ with PROS and LemLib. The robot tracks its position with tracking wheels and an inertial sensor, and drives with PID.</p>
       <p>Distance sensors measure off the field walls to correct drift.</p>
     </div>
+    <div class="rows">
     <div class="row">
       <figure style="--ar:1.333"><img src="img/push-back-gen-1.jpg" width="1400" height="1050" loading="lazy" alt="Low metal robot with an angled intake on top, standing on grey field tiles in front of a yellow goal."><figcaption>Gen 1</figcaption></figure>
       <figure style="--ar:1.333"><img src="img/push-back-gen-2.jpg" width="1400" height="1050" loading="lazy" alt="Taller robot with curved white guides and two blue 8433W number plates, sitting on a storage bin."><figcaption>Gen 2</figcaption></figure>
@@ -166,13 +167,13 @@
       <video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-3-poster.jpg" src="video/push-back-3.mp4" aria-label="Clip 3: the robot leaves its corner, collects blocks and scores in a long goal. No sound."></video>
       <video controls muted playsinline preload="none" width="720" height="1280" poster="img/push-back-4-poster.jpg" src="video/push-back-4.mp4" aria-label="Clip 4: the robot visits the centre goal, a loader and a long goal. No sound."></video>
     </div>
+    </div>
   </article>
 
-  <article class="panel stakes">
+  <article class="project stakes">
     <div class="copy">
-      <p class="plate"><span class="sr">Team </span>8433W</p>
       <h4>High Stakes</h4>
-      <p class="when">2024-25</p>
+      <p class="when">2024-25, team 8433W</p>
     </div>
     <div class="row">
       <figure style="--ar:.613"><img src="img/high-stakes-gen-1.jpg" width="361" height="589" loading="lazy" alt="Robot with a long metal arm raised high above its base."><figcaption>Gen 1</figcaption></figure>
@@ -180,11 +181,10 @@
     </div>
   </article>
 
-  <article class="panel under">
+  <article class="project under">
     <div class="copy">
-      <p class="plate"><span class="sr">Team </span>2084K</p>
       <h4>Over Under</h4>
-      <p class="when">2023-24</p>
+      <p class="when">2023-24, team 2084K</p>
       <p>We won the Excellence Award at the 2024 Ontario Provincial Championship and peaked at 17th in the world.</p>
       <p>I also competed in VEX AI with team 2055A. We were the 2024 Robot Skills World Champions.</p>
       <h5>Watch on YouTube</h5>
@@ -211,7 +211,7 @@
     </div>
   </article>
 
-  <article class="panel spin">
+  <article class="project spin">
     <div class="copy">
       <h4>Spin Up</h4>
       <p class="when">2022-23</p>
@@ -223,12 +223,12 @@
   </article>
 </section>
 
-<div class="checker" aria-hidden="true"></div>
+<div class="track" aria-hidden="true"></div>
 
 <section class="wrap" aria-labelledby="personal-title">
-  <h2 id="personal-title" class="tape">Personal projects</h2>
+  <h2 id="personal-title" class="title">Personal projects</h2>
   <div class="personal">
-    <article class="panel jarvis">
+    <article class="project">
       <div class="copy">
         <h3>J.A.R.V.I.S. Where Is My Stuff?</h3>
         <p class="when">Hack or Treat hackathon, November 2026</p>
@@ -239,16 +239,20 @@
         <ul class="links"><li><a href="https://github.com/vinyx1/JARVISWIMS">Code</a></li><li><a href="https://devpost.com/software/jarvis-where-is-my-stuff">Devpost</a></li></ul>
       </div>
     </article>
-    <article class="panel warrig">
+    <article class="project">
       <div class="copy">
         <h3>Warrig X2</h3>
         <p class="when">2026</p>
+      </div>
+      <div class="copy">
         <p>An electric car my school team built for the University of Waterloo EV Challenge. I was on the mechanical subteam.</p>
       </div>
     </article>
-    <article class="panel plant">
+    <article class="project">
       <div class="copy">
         <h3>Arduino plant waterer</h3>
+      </div>
+      <div class="copy">
         <p>An automatic watering system I built for a family member.</p>
       </div>
     </article>
@@ -256,7 +260,7 @@
 </section>
 </main>
 
-<div class="checker" aria-hidden="true"></div>
+<div class="track" aria-hidden="true"></div>
 <footer class="wrap foot">
   <p>Kenny Shi</p>
   <ul class="links">

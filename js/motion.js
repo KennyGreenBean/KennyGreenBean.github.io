@@ -19,7 +19,7 @@
     const title = hero.querySelector("h1");
     const canvas = hero.querySelector("canvas");
     const g = canvas.getContext("2d");
-    const CREAM = "#f4f4f1", ACCENTS = ["#ffd21f", "#6fb4ff", CREAM, CREAM];
+    const INK = "#14171f", BLUE = "#1f5fd0", ACCENTS = [BLUE, "#d9541e", "#12905f", INK];
     let width = 0, height = 0, dot = 3, particles = [], pointer = null;
     let frame = 0, last = 0, visible = true;
     const robot = { x: -40, y: 0, t: 0, speed: 0, target: null, trail: [] };
@@ -108,7 +108,7 @@
     function draw() {
       g.clearRect(0, 0, width, height);
       // odometry trail
-      g.fillStyle = "#ffd21f";
+      g.fillStyle = BLUE;
       robot.trail.forEach(([x, y], n) => {
         g.globalAlpha = 0.45 * (n + 1) / robot.trail.length;
         g.fillRect(x - 2, y - 2, 4, 4);
@@ -116,18 +116,18 @@
       g.globalAlpha = 0.6;
       g.save();
       g.translate(robot.x, robot.y); g.rotate(robot.t);
-      g.fillStyle = "#1b1c1e";
+      g.fillStyle = INK;
       [[-15, -17], [3, -17], [-15, 12], [3, 12]].forEach(([x, y]) => g.fillRect(x, y, 12, 5));
-      g.fillStyle = "#6a6d71"; g.strokeStyle = CREAM; g.lineWidth = 2;
+      g.fillStyle = "#fff"; g.strokeStyle = INK; g.lineWidth = 2;
       g.fillRect(-17, -12, 34, 24); g.strokeRect(-17, -12, 34, 24);
-      g.strokeStyle = "#ffd21f"; g.lineWidth = 3;
+      g.strokeStyle = BLUE; g.lineWidth = 3;
       g.beginPath(); g.moveTo(0, 0); g.lineTo(26, 0); g.stroke();
       g.restore();
       g.globalAlpha = 1;
       const size = dot - 0.4;
       let color = "";
       for (const p of particles) {
-        const c = Math.abs(p.x - p.hx) + Math.abs(p.y - p.hy) > 5 ? p.color : CREAM;
+        const c = Math.abs(p.x - p.hx) + Math.abs(p.y - p.hy) > 5 ? p.color : INK;
         if (c !== color) g.fillStyle = color = c;
         g.fillRect(p.x, p.y, size, size);
       }
@@ -187,7 +187,7 @@
 
   // ---------- sections rise in as they enter the screen ----------
   function reveals() {
-    const groups = [".about-sim > p", ".tape", ".vex-intro", ".panel", ".panel figure", ".clips video"];
+    const groups = [".about-sim > p", ".title", ".vex-intro", ".project", ".project figure", ".clips video"];
     const observer = new IntersectionObserver((entries) => {
       entries.filter((e) => e.isIntersecting).forEach((e, n) => {
         e.target.style.transitionDelay = Math.min(n, 4) * 80 + "ms";
@@ -203,9 +203,9 @@
     });
   }
 
-  // ---------- a robot drives along each checker strip as the page scrolls ----------
+  // ---------- a robot drives along each divider line as the page scrolls ----------
   function drivers() {
-    const strips = [...document.querySelectorAll("body > .checker, main > .checker")].map((strip) => {
+    const strips = [...document.querySelectorAll(".track")].map((strip) => {
       const robot = document.createElement("span");
       robot.className = "driver";
       strip.append(robot);
@@ -218,7 +218,7 @@
         const box = strip.getBoundingClientRect();
         if (box.bottom < -40 || box.top > innerHeight + 40) continue;
         const progress = clamp(1 - box.top / innerHeight, 0, 1);
-        robot.style.transform = `translateX(${progress * (box.width - 64)}px)`;
+        robot.style.transform = `translateX(${progress * (box.width - 46)}px)`;
       }
     };
     const queue = () => { if (!queued) { queued = true; requestAnimationFrame(place); } };
@@ -243,7 +243,7 @@
       if (e.pointerType !== "mouse") return;
       tx = e.clientX; ty = e.clientY;
       const over = e.target.closest ? e.target : document.body;
-      // the field and the sliders need a clear view of the pointer
+      // the map and the sliders need a clear view of the pointer
       const show = !over.closest("#map, input, video");
       if (!shown && show) { x = tx; y = ty; }
       shown = show;
@@ -259,5 +259,5 @@
   drivers();
   if (finePointer) cursor();
   // the heading font has to be loaded before it can be sampled
-  document.fonts.load('700 100px "Barlow Condensed"', "Kenny Shi").then(header, header);
+  document.fonts.load('700 100px "Hanken Grotesk"', "Kenny Shi").then(header, header);
 })();

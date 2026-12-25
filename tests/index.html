@@ -12,9 +12,6 @@
   const { trust, steps, drives } = await (await fetch("cases.json", { cache: "no-store" })).json();
   const worst = {}, limits = {}, failures = [];
   const TIGHT = 1e-9;
-  // Python gets the sensors-only covariance by nudging each reading 1e-6 and dividing by
-  // 1e-6, which magnifies rounding error about a million times
-  const NUDGED = 1e-6;
   // absolute gap for small numbers, relative gap for big ones
   const gap = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a), Math.abs(b));
   function check(name, got, want, limit, where, angles = []) {
@@ -29,33 +26,29 @@
     limits[name] = limit;
     if (!(g <= limit)) failures.push(`${where}: ${name} differs by ${g}`);
   }
-  const estimate = (name, got, want, limit, where) => {
-    check(name + " pose", got[0], want[0], limit, where, [2]);
-    check(name + " covariance", got[1], want[1], limit, where);
-  };
+  // a pose, or null when it can't tell
+  const estimate = (name, got, want, where) => check(name, got, want, TIGHT, where, [2]);
   const withNoise = (noise) => EKF.defaultSensors().map((s, i) =>
     ({ ...s, rangeNoise: noise[i][0], bearingNoise: noise[i][1] }));
 
-  check("constant trust", EKF.CONSTANT_TRUST, trust, 1e-15, "setup");
+  check("constant trust", EKF.TRUST, trust, 1e-15, "setup");
   steps.forEach((c, n) => {
-    const sensors = withNoise(c.noise), where = "step " + n, P = EKF.START_UNCERTAINTY;
+    const sensors = withNoise(c.noise), where = "step " + n;
     const lm = EKF.LANDMARKS[n % 10], sn = sensors[n % 2];
     check("expected reading", EKF.expectedReading(c.guess, lm, sn), c.expected, TIGHT, where, [1]);
     check("jacobian", EKF.measurementJacobian(c.guess, lm, sn), c.jacobian, TIGHT, where);
     check("noise-free readings", EKF.takeReadings(c.truth, sensors), c.clean, TIGHT, where);
-    estimate("predict", EKF.predict(c.guess, P, ...c.motion), c.predict, TIGHT, where);
-    estimate("correct", EKF.correct(c.guess, P, c.readings, sensors), c.correct, TIGHT, where);
-    estimate("correct, constant trust", EKF.correct(c.guess, P, c.readings, sensors, EKF.CONSTANT_TRUST), c.correct_fixed, TIGHT, where);
-    estimate("heading, constant trust", EKF.correctHeading(c.guess, P, ...c.heading, EKF.CONSTANT_TRUST), c.correct_heading_fixed, TIGHT, where);
-    estimate("correct heading", EKF.correctHeading(c.guess, P, ...c.heading), c.correct_heading, TIGHT, where);
-    estimate("sensors only", EKF.locateWithoutGuess(c.readings, sensors), c.locate, NUDGED, where);
-    estimate("sensors only + IMU", EKF.locateWithoutGuess(c.readings, sensors, c.truth[2] + 0.1, c.heading[1]), c.locate_imu, NUDGED, where);
+    estimate("predict", EKF.predict(c.guess, ...c.motion), c.predict, where);
+    estimate("correct", EKF.correct(c.guess, c.readings, sensors), c.correct, where);
+    estimate("correct heading", EKF.correctHeading(c.guess, ...c.heading), c.correct_heading, where);
+    estimate("sensors only", EKF.locateWithoutGuess(c.readings, sensors), c.locate, where);
+    estimate("sensors only + IMU", EKF.locateWithoutGuess(c.readings, sensors, c.truth[2] + 0.1), c.locate_imu, where);
   });
 
   let count = 0, metres = 0;
   drives.forEach((c, n) => {
     let used = 0;
-    const sim = new EKF.DriveSim(c.truth, c.guess, EKF.START_UNCERTAINTY, c.sensors, () => c.drawn[used++]);
+    const sim = new EKF.DriveSim(c.truth, c.guess, c.sensors, () => c.drawn[used++]);
     c.legs.forEach((leg, k) => {
       for (let i = 0; i < 25; i++) { sim.step(...leg); count++; }
       const want = c.log[k], where = `drive ${n}, leg ${k}`;
@@ -63,9 +56,9 @@
       check("drive: distance", sim.distance, want.distance, TIGHT, where);
       check("drive: landmarks seen", sim.readings.map((r) => r.slice(0, 2)), want.seen, 0, where);
       check("drive: trail lengths", Object.values(sim.trails).map((t) => t.length), want.trails, 0, where);
-      estimate("drive: wheels only", sim.estimates.wheels, want["wheels only"], TIGHT, where);
-      estimate("drive: EKF", sim.estimates.ekf, want.EKF, TIGHT, where);
-      estimate("drive: sensors only", sim.estimates.sensors, want["sensors only"], NUDGED, where);
+      estimate("drive: wheels only", sim.estimates.wheels, want["wheels only"], where);
+      estimate("drive: EKF", sim.estimates.ekf, want.EKF, where);
+      estimate("drive: sensors only", sim.estimates.sensors, want["sensors only"], where);
     });
     check("drive: random numbers used", used, c.drawn.length, 0, "drive " + n);
     metres += sim.distance;

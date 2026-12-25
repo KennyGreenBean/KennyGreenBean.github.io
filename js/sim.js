@@ -44,7 +44,7 @@
     const truth = [clamp(start.x, -E.MAP_LIMIT[0], E.MAP_LIMIT[0]),
       clamp(start.y, -E.MAP_LIMIT[1], E.MAP_LIMIT[1]), E.TRUE_POSE[2]];
     const guess = [truth[0] + value("gx"), truth[1] + value("gy"), E.wrapAngle(truth[2] + E.rad(value("gh")))];
-    sim = new E.DriveSim(truth, guess, E.START_UNCERTAINTY, sensors, E.makeNormal(Math.floor(Math.random() * 1e9)));
+    sim = new E.DriveSim(truth, guess, sensors, E.makeNormal(Math.floor(Math.random() * 1e9)));
     step(0);                                          // take the first set of readings
     draw();
     writeTable();
@@ -132,17 +132,6 @@
     g.fillStyle = "rgba(255,255,255,.07)";
     const spots = sensors.map((s, i) => { const spot = wedge(s); if (enabled[i]) g.fill(); return spot; });
 
-    // 95% regions
-    const located = ["wheels", "sensors", "ekf"].filter((name) => E.pinnedDown(estimates[name][1]));
-    for (const name of located) {
-      const [pose, P] = estimates[name], e = E.ellipse95(P);
-      g.beginPath();
-      g.ellipse(X(pose[0]), Y(pose[1]), e.major * k, e.minor * k, -e.angle, 0, 2 * Math.PI);
-      g.fillStyle = COLORS[name];
-      g.globalAlpha = 0.12; g.fill(); g.globalAlpha = 1;
-      pen(COLORS[name], 1.5, DOTTED); g.stroke();
-    }
-
     // what the sensor being added would see
     let newSpot = null;
     if (adding) {
@@ -189,7 +178,8 @@
       line(x, y, x + 0.6 * Math.cos(t), y + 0.6 * Math.sin(t));
     };
     robot(truth, INK, 2);
-    for (const name of located) robot(estimates[name][0], COLORS[name], WIDTH[name], STYLE[name]);
+    for (const name of ["wheels", "sensors", "ekf"])
+      if (estimates[name]) robot(estimates[name], COLORS[name], WIDTH[name], STYLE[name]);
     if (newSpot) { g.fillStyle = COLORS.ekf; square(...newSpot, 6); }
     g.restore();
     g.setLineDash([]);
@@ -229,24 +219,22 @@
 
   function writeTable() {
     for (const name in sim.estimates) {
-      const [pose, P] = sim.estimates[name], located = E.pinnedDown(P);
-      const [position, heading] = E.poseError(pose, sim.truth);
-      const pos = $(name + "-pos"), std = (n) => Math.sqrt(Math.max(P[n][n], 0)).toFixed(2);
-      pos.colSpan = located ? 1 : 2;
-      $(name + "-head").hidden = !located;
-      pos.textContent = located ? position.toFixed(2) + " m" : "can't locate";
-      $(name + "-head").textContent = located ? E.deg(heading).toFixed(1) + "°" : "";
-      $(name + "-std").textContent = located ? `${std(0)} / ${std(1)} m` : "";
+      const pose = sim.estimates[name], pos = $(name + "-pos"), head = $(name + "-head");
+      const [position, heading] = pose ? E.poseError(pose, sim.truth) : [];
+      pos.colSpan = pose ? 1 : 2;
+      head.hidden = !pose;
+      pos.textContent = pose ? position.toFixed(2) + " m" : "can't locate";
+      head.textContent = pose ? E.deg(heading).toFixed(1) + "°" : "";
     }
     const seen = sim.readings.length;
     $("drive-text").textContent = `Drove ${sim.distance.toFixed(1)} m.  ${seen} landmark reading${seen === 1 ? "" : "s"}.`;
 
-    // why the sensors alone can't locate the robot right now
+    // why the sensors alone can't localize the robot right now
     let problem = "";
-    if (!E.pinnedDown(sim.estimates.sensors[1])) {
-      const landmarks = new Set(sim.readings.map((r) => r[1])).size;
-      problem = "Sensors only can't localize the robot.\n" + (landmarks === 0 ? "They see no landmarks."
-        : landmarks === 1 ? "They only see one landmark, so the robot's heading is unknown." : "The readings are too noisy.");
+    if (!sim.estimates.sensors) {
+      problem = "Sensors only can't localize the robot.\n" + (!seen ? "They see no landmarks."
+        : sim.readings.every((r) => r[2] === null || r[3] === null) ? "They need one sensor to measure both distance and angle."
+        : "They only see one landmark, so the robot's heading is unknown.");
     }
     if ($("problem").textContent !== problem) $("problem").textContent = problem;
   }

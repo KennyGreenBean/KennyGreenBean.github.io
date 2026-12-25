@@ -28,14 +28,11 @@ def normal(mean, std):
 
 np.random = types.SimpleNamespace(normal=normal, seed=rng.seed)
 
-from drive import CONSTANT_TRUST, DriveSim
-from ekf import correct, correct_heading, measurement_jacobian, predict
+from drive import DriveSim
+from ekf import TRUST, correct, correct_heading, measurement_jacobian, predict
 from sensors import SENSORS, Sensor
 from sensors_only import locate_without_guess
 from simulate import LANDMARKS, expected_reading, take_readings
-
-START = np.diag([0.5**2, 0.5**2, np.radians(10)**2])
-
 
 def plain(value):
     return json.loads(json.dumps(value, default=lambda v: v.tolist()))
@@ -62,20 +59,18 @@ for n in range(200):
     noise, truth = random_noise(n), random_pose()
     guess = truth + [rng.uniform(-1.5, 1.5), rng.uniform(-1.5, 1.5), np.radians(rng.uniform(-45, 45))]
     readings = take_readings(truth)
-    distance, turn, wheel = rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(0, 0.3)
+    distance, turn = rng.uniform(-1, 1), rng.uniform(-1, 1)
     heading, imu = rng.uniform(-np.pi, np.pi), float(np.radians(rng.uniform(0.1, 30)))
     steps.append(plain({
         "noise": noise, "truth": truth, "guess": guess, "readings": readings,
         "clean": take_readings(truth, noisy=False),
         "expected": expected_reading(guess, LANDMARKS[n % 10], SENSORS[n % 2]),
         "jacobian": measurement_jacobian(guess, LANDMARKS[n % 10], SENSORS[n % 2]),
-        "motion": [distance, turn, wheel], "predict": predict(guess, START, distance, turn, wheel),
-        "correct": correct(guess, START, readings),
-        "correct_fixed": correct(guess, START, readings, CONSTANT_TRUST),
-        "heading": [heading, imu], "correct_heading": correct_heading(guess, START, heading, imu),
-        "correct_heading_fixed": correct_heading(guess, START, heading, imu, CONSTANT_TRUST),
+        "motion": [distance, turn], "predict": predict(guess, distance, turn),
+        "correct": correct(guess, readings),
+        "heading": [heading, imu], "correct_heading": correct_heading(guess, heading, imu),
         "locate": locate_without_guess(readings),
-        "locate_imu": locate_without_guess(readings, truth[2] + 0.1, imu),
+        "locate_imu": locate_without_guess(readings, truth[2] + 0.1),
     }))
 
 # whole drives: random steering, with sensors switching on and off along the way
@@ -91,7 +86,7 @@ for n in range(24):
     truth = random_pose()
     guess = truth + [rng.uniform(-1, 1), rng.uniform(-1, 1), np.radians(rng.uniform(-20, 20))]
     drawn.clear()
-    sim = DriveSim(truth, guess, START)
+    sim = DriveSim(truth, guess)
     legs, log = [], []
     for _ in range(110 if n == 0 else 12):      # some long enough to drop old trail points
         leg = [rng.choice([2.0, 2.0, 2.0, 0.0, -2.0]), rng.choice([0.0, 1.0, -1.0]) * float(np.radians(100)),
@@ -104,12 +99,12 @@ for n in range(24):
         log.append({"truth": sim.truth, "distance": sim.distance,
                     "seen": [[r[0], r[1]] for r in sim.readings],
                     "trails": [len(t) for t in sim.trails.values()],
-                    **{name: list(sim.estimates[name]) for name in sim.estimates}})
+                    **sim.estimates})
     sensors = [{"x": s.x, "y": s.y, "theta": s.theta, "rangeNoise": s.range_noise,
                 "bearingNoise": s.bearing_noise, "maxRange": s.max_range, "fov": s.fov} for s in SENSORS]
     drives.append(plain({"sensors": sensors, "truth": truth, "guess": guess, "legs": legs,
                          "drawn": list(drawn), "log": log}))
 
 out = pathlib.Path(__file__).with_name("cases.json")
-out.write_text(json.dumps({"trust": plain(CONSTANT_TRUST), "steps": steps, "drives": drives}, separators=(",", ":")))
+out.write_text(json.dumps({"trust": plain(TRUST), "steps": steps, "drives": drives}, separators=(",", ":")))
 print(len(steps), "single steps,", len(drives), "drives,", out.stat().st_size, "bytes")

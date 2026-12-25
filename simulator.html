@@ -50,16 +50,16 @@
     <div class="readout">
     <div class="results">
       <table>
-        <thead><tr><th scope="col">Error</th><th scope="col">position</th><th scope="col">heading</th><th scope="col">std dev x / y</th></tr></thead>
+        <thead><tr><th scope="col">Error</th><th scope="col">position</th><th scope="col">heading</th></tr></thead>
         <tbody>
-          <tr><th scope="row"><i class="key truth"></i>true robot</th><td></td><td></td><td></td></tr>
-          <tr><th scope="row"><i class="key wheels"></i>wheels only</th><td id="wheels-pos"></td><td id="wheels-head"></td><td id="wheels-std"></td></tr>
-          <tr><th scope="row"><i class="key sensors"></i>sensors only</th><td id="sensors-pos"></td><td id="sensors-head"></td><td id="sensors-std"></td></tr>
-          <tr><th scope="row"><i class="key ekf"></i>EKF</th><td id="ekf-pos"></td><td id="ekf-head"></td><td id="ekf-std"></td></tr>
+          <tr><th scope="row"><i class="key truth"></i>true robot</th><td></td><td></td></tr>
+          <tr><th scope="row"><i class="key wheels"></i>wheels only</th><td id="wheels-pos"></td><td id="wheels-head"></td></tr>
+          <tr><th scope="row"><i class="key sensors"></i>sensors only</th><td id="sensors-pos"></td><td id="sensors-head"></td></tr>
+          <tr><th scope="row"><i class="key ekf"></i>EKF</th><td id="ekf-pos"></td><td id="ekf-head"></td></tr>
         </tbody>
       </table>
       <p id="problem"></p>
-      <p class="note"><span id="drive-text"></span><br>Dotted ovals: 95% sure it's in there.</p>
+      <p class="note"><span id="drive-text"></span></p>
     </div>
 
     <div class="closeup">
@@ -159,7 +159,8 @@
 
   <div class="about-sim">
     <p>The robot can't see where it really is, so it works that out from its wheels and from noisy readings of known landmarks. I wrote an extended Kalman filter (EKF) that combines them.</p>
-    <p>As you drive, the EKF repeats two steps. Predict moves its estimate by what the wheels report. Correct uses the landmark and IMU readings to fix it. A normal EKF keeps changing how much it trusts its own estimate. I keep that trust constant, so it doesn't depend on how long or how far you drive.</p>
+    <p>As you drive, the EKF repeats two steps. Predict moves its estimate by what the wheels report. Correct uses the landmark and IMU readings to fix it.</p>
+    <p>This is a constant EKF. A normal one also tracks how unsure it is, and changes how much it trusts its own estimate to match. In mine, that trust never changes.</p>
     <p>Turn every sensor off and keep driving to watch the EKF drift. Turn them back on to watch it recover.</p>
     <p>I built the simulator from scratch in Python with NumPy. This page runs a JavaScript port of it, checked against the Python version.</p>
     <p><a href="https://github.com/KennyGreenBean/2d-robot-sim">Python source on GitHub</a></p>
@@ -178,8 +179,8 @@
     <li><a href="mailto:kenny.shi@mail.utoronto.ca">kenny.shi@mail.utoronto.ca</a></li>
   </ul>
 </footer>
-<script src="js/ekf.js?v=37135a36"></script>
-<script src="js/sim.js?v=77fee1e1"></script>
+<script src="js/ekf.js?v=70fc776e"></script>
+<script src="js/sim.js?v=150a777a"></script>
 <script src="js/motion.js?v=d4241913"></script>
 </body>
 </html>

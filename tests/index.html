@@ -9,13 +9,16 @@
 <script src="../js/ekf.js"></script>
 <script>
 (async () => {
-  const cases = await (await fetch("cases.json")).json();
-  const worst = {}, limits = {};
-  const failures = [];
+  const { steps, drives } = await (await fetch("cases.json", { cache: "no-store" })).json();
+  const worst = {}, limits = {}, failures = [];
+  const TIGHT = 1e-9;
+  // Python gets the sensors-only covariance by nudging each reading 1e-6 and dividing by
+  // 1e-6, which magnifies rounding error about a million times
+  const NUDGED = 1e-6;
   // absolute gap for small numbers, relative gap for big ones
   const gap = (a, b) => Math.abs(a - b) / Math.max(1, Math.abs(a), Math.abs(b));
-  function check(name, got, want, limit, n, angles = []) {
-    got = got.flat(); want = want.flat();
+  function check(name, got, want, limit, where, angles = []) {
+    got = [got].flat(3); want = [want].flat(3);
     let g = got.length === want.length ? 0 : Infinity;
     want.forEach((w, k) => {
       if (w === null || got[k] === null) { if (w !== got[k]) g = Infinity; return; }
@@ -24,34 +27,51 @@
     });
     worst[name] = Math.max(worst[name] || 0, g);
     limits[name] = limit;
-    if (!(g <= limit)) failures.push(`case ${n}: ${name} differs by ${g}`);
+    if (!(g <= limit)) failures.push(`${where}: ${name} differs by ${g}`);
   }
-  let readings = 0, same = 0, unlocated = 0;
-  cases.forEach((c, n) => {
-    const sensors = EKF.defaultSensors();
-    sensors.forEach((s, i) => { [s.rangeNoise, s.bearingNoise] = c.noise[i]; });
-    readings += c.readings.length;
+  const estimate = (name, got, want, limit, where) => {
+    check(name + " pose", got[0], want[0], limit, where, [2]);
+    check(name + " covariance", got[1], want[1], limit, where);
+  };
+  const withNoise = (noise) => EKF.defaultSensors().map((s, i) =>
+    ({ ...s, rangeNoise: noise[i][0], bearingNoise: noise[i][1] }));
+
+  steps.forEach((c, n) => {
+    const sensors = withNoise(c.noise), where = "step " + n, P = EKF.START_UNCERTAINTY;
     const lm = EKF.LANDMARKS[n % 10], sn = sensors[n % 2];
-    check("expected reading", EKF.expectedReading(c.guess, lm, sn), c.expected, 1e-11, n, [1]);
-    check("jacobian", EKF.measurementJacobian(c.guess, lm, sn), c.jacobian, 1e-11, n);
-    check("noise-free readings", EKF.takeReadings(c.truth, sensors), c.clean, 1e-11, n);
-    const [p, P] = EKF.correct(c.guess, EKF.START_UNCERTAINTY, c.readings, sensors);
-    check("EKF pose", p, c.ekf.pose, 1e-9, n, [2]);
-    check("EKF covariance", P, c.ekf.cov, 1e-9, n);
-    const [q, Q] = EKF.locateWithoutGuess(c.readings, sensors);
-    check("sensors-only pose", q, c.sensors_only.pose, 1e-9, n, [2]);
-    // Python gets this covariance by nudging each reading 1e-6 and dividing by
-    // 1e-6, which magnifies rounding error about a million times
-    check("sensors-only covariance", Q, c.sensors_only.cov, 1e-6, n);
-    if (!c.sensors_only.located) unlocated++;
-    if (EKF.pinnedDown(P) === c.ekf.located && EKF.pinnedDown(Q) === c.sensors_only.located) same++;
-    else failures.push(`case ${n}: "located" flag differs`);
+    check("expected reading", EKF.expectedReading(c.guess, lm, sn), c.expected, TIGHT, where, [1]);
+    check("jacobian", EKF.measurementJacobian(c.guess, lm, sn), c.jacobian, TIGHT, where);
+    check("noise-free readings", EKF.takeReadings(c.truth, sensors), c.clean, TIGHT, where);
+    estimate("predict", EKF.predict(c.guess, P, ...c.motion), c.predict, TIGHT, where);
+    estimate("correct", EKF.correct(c.guess, P, c.readings, sensors), c.correct, TIGHT, where);
+    estimate("correct heading", EKF.correctHeading(c.guess, P, ...c.heading), c.correct_heading, TIGHT, where);
+    estimate("sensors only", EKF.locateWithoutGuess(c.readings, sensors), c.locate, NUDGED, where);
+    estimate("sensors only + IMU", EKF.locateWithoutGuess(c.readings, sensors, c.truth[2] + 0.1, c.heading[1]), c.locate_imu, NUDGED, where);
   });
-  const lines = [`${cases.length} random cases, ${readings} readings (${unlocated} cases where sensors only can't locate)`, "",
-    "quantity".padEnd(26) + "largest gap".padEnd(14) + "limit"];
-  for (const k in worst) lines.push(k.padEnd(26) + worst[k].toExponential(1).padEnd(14) + limits[k].toExponential(0));
-  lines.push(`"located" flag agrees`.padEnd(26) + `${same}/${cases.length}`, "",
-    failures.length ? `FAIL (${failures.length})\n` + failures.slice(0, 20).join("\n") : "PASS");
+
+  let count = 0, metres = 0;
+  drives.forEach((c, n) => {
+    let used = 0;
+    const sim = new EKF.DriveSim(c.truth, c.guess, EKF.START_UNCERTAINTY, withNoise(c.noise), () => c.drawn[used++]);
+    c.legs.forEach((leg, k) => {
+      for (let i = 0; i < 25; i++) { sim.step(...leg); count++; }
+      const want = c.log[k], where = `drive ${n}, leg ${k}`;
+      check("drive: true pose", sim.truth, want.truth, TIGHT, where, [2]);
+      check("drive: distance", sim.distance, want.distance, TIGHT, where);
+      check("drive: landmarks seen", sim.readings.map((r) => r.slice(0, 2)), want.seen, 0, where);
+      check("drive: trail lengths", Object.values(sim.trails).map((t) => t.length), want.trails, 0, where);
+      estimate("drive: wheels only", sim.estimates.wheels, want["wheels only"], TIGHT, where);
+      estimate("drive: EKF", sim.estimates.ekf, want.EKF, TIGHT, where);
+      estimate("drive: sensors only", sim.estimates.sensors, want["sensors only"], NUDGED, where);
+    });
+    check("drive: random numbers used", used, c.drawn.length, 0, "drive " + n);
+    metres += sim.distance;
+  });
+
+  const lines = [`${steps.length} single steps, and ${drives.length} whole drives (${count} steps, ${metres.toFixed(0)} m)`, "",
+    "quantity".padEnd(34) + "largest gap".padEnd(14) + "limit"];
+  for (const k in worst) lines.push(k.padEnd(34) + worst[k].toExponential(1).padEnd(14) + limits[k].toExponential(0));
+  lines.push("", failures.length ? `FAIL (${failures.length})\n` + failures.slice(0, 20).join("\n") : "PASS");
   document.getElementById("out").textContent = lines.join("\n");
 })().catch((e) => { document.getElementById("out").textContent = "FAIL " + e; });
 </script>

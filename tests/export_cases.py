@@ -1,11 +1,11 @@
 """
-Export random poses, guesses and noisy readings, plus the Python answers, as JSON.
+Run random drives in the Python simulator and export them as JSON.
 
     python tests/export_cases.py path/to/2d-robot-sim
 
 Then serve the site and open tests/index.html to compare the JavaScript with it.
-The noise comes from Python's own random module. The readings themselves are
-exported, so the JavaScript never has to match a random generator.
+Every random number the Python uses is exported too, so the JavaScript replays the
+same drive with the same noise. It never has to match a random generator.
 """
 import json
 import pathlib
@@ -17,46 +17,88 @@ import numpy as np
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
-rng = random.Random(2084)
-np.random = types.SimpleNamespace(normal=rng.gauss, seed=rng.seed)
+rng = random.Random(8433)
+drawn = []
 
-import matplotlib
-matplotlib.use("Agg")
-from ekf import correct, measurement_jacobian
-from main import START_UNCERTAINTY, locate_without_guess, pinned_down
+
+def normal(mean, std):
+    drawn.append(rng.gauss(0, 1))
+    return mean + std * drawn[-1]
+
+
+np.random = types.SimpleNamespace(normal=normal, seed=rng.seed)
+
+from drive import DriveSim
+from ekf import correct, correct_heading, measurement_jacobian, predict
 from sensors import SENSORS
+from sensors_only import locate_without_guess
 from simulate import LANDMARKS, expected_reading, take_readings
 
-cases = []
-for n in range(400):
-    noise = []
+START = np.diag([0.5**2, 0.5**2, np.radians(10)**2])
+
+
+def plain(value):
+    return json.loads(json.dumps(value, default=lambda v: v.tolist()))
+
+
+def random_noise(n):
     for sensor in SENSORS:
         sensor.range_noise = rng.uniform(0.01, 1.0)
         sensor.bearing_noise = float(np.radians(rng.uniform(0.1, 20)))
-    if n % 8 == 0:      # some sensors measure only distance or only angle
+    if n % 5 == 3:      # some sensors measure only distance or only angle
         SENSORS[rng.randrange(2)].range_noise = None
-    if n % 8 == 4:
+    if n % 5 == 4:
         SENSORS[rng.randrange(2)].bearing_noise = None
-    noise = [[s.range_noise, s.bearing_noise] for s in SENSORS]
+    return [[s.range_noise, s.bearing_noise] for s in SENSORS]
 
-    truth = np.array([rng.uniform(-10, 10), rng.uniform(-7, 7), rng.uniform(-np.pi, np.pi)])
+
+def random_pose():
+    return np.array([rng.uniform(-9.5, 9.5), rng.uniform(-6.5, 6.5), rng.uniform(-np.pi, np.pi)])
+
+
+# single steps, each function on its own
+steps = []
+for n in range(200):
+    noise, truth = random_noise(n), random_pose()
     guess = truth + [rng.uniform(-1.5, 1.5), rng.uniform(-1.5, 1.5), np.radians(rng.uniform(-45, 45))]
     readings = take_readings(truth)
-    pose, cov = correct(guess.copy(), START_UNCERTAINTY, readings)
-    solo_pose, solo_cov = locate_without_guess(readings)
-    cases.append({
-        "noise": noise, "truth": truth.tolist(), "guess": guess.tolist(),
-        "clean": [[i, j, None if d is None else float(d), None if a is None else float(a)]
-                  for i, j, d, a in take_readings(truth, noisy=False)],
-        "readings": [[i, j, None if d is None else float(d), None if a is None else float(a)]
-                     for i, j, d, a in readings],
-        "jacobian": measurement_jacobian(guess, LANDMARKS[n % 10], SENSORS[n % 2]).tolist(),
-        "expected": [float(v) for v in expected_reading(guess, LANDMARKS[n % 10], SENSORS[n % 2])],
-        "ekf": {"pose": pose.tolist(), "cov": cov.tolist(), "located": bool(pinned_down(cov))},
-        "sensors_only": {"pose": solo_pose.tolist(), "cov": solo_cov.tolist(),
-                         "located": bool(pinned_down(solo_cov))},
-    })
+    distance, turn, wheel = rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(0, 0.3)
+    heading, imu = rng.uniform(-np.pi, np.pi), float(np.radians(rng.uniform(0.1, 30)))
+    steps.append(plain({
+        "noise": noise, "truth": truth, "guess": guess, "readings": readings,
+        "clean": take_readings(truth, noisy=False),
+        "expected": expected_reading(guess, LANDMARKS[n % 10], SENSORS[n % 2]),
+        "jacobian": measurement_jacobian(guess, LANDMARKS[n % 10], SENSORS[n % 2]),
+        "motion": [distance, turn, wheel], "predict": predict(guess, START, distance, turn, wheel),
+        "correct": correct(guess, START, readings),
+        "heading": [heading, imu], "correct_heading": correct_heading(guess, START, heading, imu),
+        "locate": locate_without_guess(readings),
+        "locate_imu": locate_without_guess(readings, truth[2] + 0.1, imu),
+    }))
+
+# whole drives: random steering, with sensors switching on and off along the way
+drives = []
+for n in range(20):
+    noise, truth = random_noise(n), random_pose()
+    guess = truth + [rng.uniform(-1, 1), rng.uniform(-1, 1), np.radians(rng.uniform(-20, 20))]
+    drawn.clear()
+    sim = DriveSim(truth, guess, START)
+    legs, log = [], []
+    for _ in range(12):
+        leg = [rng.choice([2.0, 2.0, 2.0, 0.0, -2.0]), rng.choice([0.0, 1.0, -1.0]) * float(np.radians(100)),
+               rng.uniform(0.008, 0.05), rng.choice([0.0, 0.05, 0.3]),
+               [rng.random() < 0.8, rng.random() < 0.8],
+               float(np.radians(rng.uniform(1, 30))) if rng.random() < 0.7 else None]
+        legs.append(leg)
+        for _ in range(25):
+            sim.step(*leg)
+        log.append({"truth": sim.truth, "distance": sim.distance,
+                    "seen": [[r[0], r[1]] for r in sim.readings],
+                    "trails": [len(t) for t in sim.trails.values()],
+                    **{name: list(sim.estimates[name]) for name in sim.estimates}})
+    drives.append(plain({"noise": noise, "truth": truth, "guess": guess, "legs": legs,
+                         "drawn": list(drawn), "log": log}))
 
 out = pathlib.Path(__file__).with_name("cases.json")
-out.write_text(json.dumps(cases, separators=(",", ":")))
-print(len(cases), "cases,", sum(len(c["readings"]) for c in cases), "readings,", out.stat().st_size, "bytes")
+out.write_text(json.dumps({"steps": steps, "drives": drives}, separators=(",", ":")))
+print(len(steps), "single steps,", len(drives), "drives,", out.stat().st_size, "bytes")

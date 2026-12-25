@@ -55,13 +55,12 @@ h1{font-size:clamp(3.25rem,8vw,6rem);line-height:1;letter-spacing:0;width:max-co
 .jump{margin-top:.75rem}
 
 /* simulator */
-.touch-only{display:none}
-@media (hover:none) and (pointer:coarse){.touch-only{display:inline}.mouse-only,.keys{display:none}}
+@media (hover:none) and (pointer:coarse){.keys{display:none}}
 .bench{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:1rem 1.75rem;align-items:start;
-  grid-template-areas:"field zoom" "field table" "keys table" "step trials" "controls controls"}
+  grid-template-areas:"keys zoom" "field zoom" "field table" "pad table" "controls controls"}
 .field{grid-area:field}
 .keys{grid-area:keys}
-.stepper{grid-area:step}.closeup{grid-area:zoom}.results{grid-area:table}.controls{grid-area:controls}.trials{grid-area:trials}
+.padrow{grid-area:pad}.closeup{grid-area:zoom}.results{grid-area:table}.controls{grid-area:controls}
 canvas{display:block;width:100%}
 #map,#zoom{background:var(--card);border:1px solid var(--line);border-radius:8px}
 #map{aspect-ratio:20/14;cursor:crosshair}
@@ -74,15 +73,26 @@ thead th{border:0;font-size:.9375rem;color:var(--muted);padding-top:0}
 tbody th{white-space:nowrap}
 .results .small{margin-top:.5rem}
 .key{display:inline-block;width:26px;height:0;border-top:4px solid;vertical-align:middle;margin-right:.6rem}
-.key.truth{color:var(--truth)}.key.guess{color:var(--guess);border-top-style:dotted}
+.key.truth{color:var(--truth)}.key.guess{color:var(--guess);border-top-style:dashed}
 .key.solo{color:var(--solo);border-top-style:dashed}.key.ekf{color:var(--ekf)}
 .buttons{display:flex;flex-wrap:wrap;gap:.6rem}
 button{font:600 1rem/1 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid #4a5568;border-radius:6px;min-height:44px;padding:.6rem 1rem;cursor:pointer}
 button:hover{border-color:var(--accent);color:var(--accent-dark)}
-button.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-button.main:hover{background:var(--accent-dark);color:var(--on-accent)}
-button[aria-disabled=true]{background:#222936;border-color:#222936;color:#8d97a8;cursor:default}
-#step-text{margin-top:.7rem;min-height:3.2em}
+#problem{color:var(--solo);margin-top:.25rem;min-height:3.2em}
+kbd{font:600 .875rem/1 inherit;font-family:inherit;border:1px solid #4a5568;border-radius:4px;padding:.1rem .4rem;background:var(--card);color:var(--ink)}
+/* drive buttons, for screens without a keyboard */
+.padrow{display:none;align-items:center;gap:1.25rem}
+.padrow p{margin:0}
+#pad{display:grid;grid-template-columns:repeat(3,60px);gap:8px;flex:none;touch-action:none;-webkit-user-select:none;user-select:none}
+#pad button{height:60px;padding:0;touch-action:none;-webkit-touch-callout:none}
+#pad button:first-child{grid-column:2}
+#pad button:nth-child(2){grid-column:1}
+#pad button::before{content:"";display:block;margin:auto;width:20px;height:17px;background:currentColor;clip-path:polygon(50% 0,100% 100%,0 100%)}
+#pad [data-drive=back]::before{transform:rotate(180deg)}
+#pad [data-drive=left]::before{transform:rotate(-90deg)}
+#pad [data-drive=right]::before{transform:rotate(90deg)}
+#pad button:active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+@media (hover:none) and (pointer:coarse){.padrow{display:flex}}
 .controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem var(--gap);border-top:1px solid var(--line);padding-top:1.5rem}
 fieldset{border:0;margin:0;padding:0;min-width:0}
 fieldset label{display:flex;justify-content:space-between;margin-top:.15rem}
@@ -136,7 +146,7 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 @media (min-width:901px){.under>.copy{position:sticky;top:1.5rem;align-self:start}}
 @media (max-width:900px){
   .top,.project,.vex-intro,.about-sim{grid-template-columns:minmax(0,1fr)}
-  .bench{grid-template-columns:minmax(0,1fr);grid-template-areas:"field" "keys" "step" "zoom" "table" "controls" "trials"}
+  .bench{grid-template-columns:minmax(0,1fr);grid-template-areas:"keys" "field" "pad" "zoom" "table" "controls"}
   .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
   .closeup{max-width:520px;width:100%}
 }
@@ -169,7 +179,7 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 .ring.big::before{transform:scale(1.45)}
 .motion button{transition:transform .2s cubic-bezier(.22,1,.36,1),background-color .2s,border-color .2s,color .2s}
 @media (hover:hover){
-  .motion button:not([aria-disabled=true],.clip button):hover{transform:translateY(-2px)}
+  .motion button:not([aria-disabled=true],.clip button,#pad button):hover{transform:translateY(-2px)}
   .motion figure img{transition:transform .35s cubic-bezier(.22,1,.36,1)}
   .motion figure:hover img{transform:translateY(-6px)}
 }

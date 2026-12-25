@@ -201,6 +201,20 @@
       const x = grid.x(i), y = grid.y(i) - scrollY;
       return x > RADIUS && x < width - RADIUS && y > RADIUS && y < height - RADIUS;
     };
+    // the best square to park on next to an element: close to its edge, on the side that's quickest to reach
+    function beside(box, from, order) {
+      const steps = new Int32Array(from.length);
+      let best = -1, bestCost = Infinity;
+      for (const i of order) {
+        if (from[i] !== i) steps[i] = steps[from[i]] + 1;
+        if (!onScreen(i)) continue;
+        const x = grid.x(i), y = grid.y(i);
+        const gap = Math.hypot(Math.max(box[0] - x, 0, x - box[2]), Math.max(box[1] - y, 0, y - box[3]));
+        const cost = 40 * gap + CELL * steps[i];
+        if (cost < bestCost) { bestCost = cost; best = i; }
+      }
+      return best;
+    }
     function plan() {
       r.stale = false;
       if (!pointer) return;
@@ -225,8 +239,8 @@
 
       const start = nearest(r.x, r.y, isFree);
       if (start < 0) { r.path = null; return; }
-      const { from } = Planner.search(grid, start);
-      const goal = nearest(px, py, (i) => from[i] >= 0 && onScreen(i));
+      const { from, order } = Planner.search(grid, start);
+      const goal = errand ? beside(errand.box, from, order) : nearest(px, py, (i) => from[i] >= 0 && onScreen(i));
       if (goal < 0) { r.path = null; return; }
       const path = Planner.route(grid, from, goal);
       r.follow(path);
@@ -370,10 +384,15 @@
       }
       awake();
       offTitle = false;
-      const x = e.clientX, y = e.clientY + scrollY;
+      let x = e.clientX, y = e.clientY + scrollY;
       errand = null;
       if (el) {
-        errand = { el, x, y, timer: setTimeout(open, PATIENCE) };
+        // go to the element, wherever on it the click was: aim for the middle of the part on screen
+        const b = el.getBoundingClientRect();
+        const box = [Math.max(b.left, 0), Math.max(b.top, 0) + scrollY,
+          Math.min(b.right, width), Math.min(b.bottom, height) + scrollY];
+        x = (box[0] + box[2]) / 2; y = (box[1] + box[3]) / 2;
+        errand = { el, box, x, y, timer: setTimeout(open, PATIENCE) };
       }
       ring(x, y, 22, 380);
       findBoxes();

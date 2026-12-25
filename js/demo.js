@@ -92,24 +92,20 @@
   function draw() {
     g.clearRect(0, 0, width, height);
     const square = (i, inset = 0.5) => g.fillRect((i % grid.cols) * CELL + inset, Math.floor(i / grid.cols) * CELL + inset, CELL - 2 * inset, CELL - 2 * inset);
-    if ($("show-grid").checked) {
-      for (let i = 0; i < grid.blocked.length; i++) {
-        g.fillStyle = grid.blocked[i] ? ORANGE : GRID;
-        g.globalAlpha = grid.blocked[i] ? 0.2 : 0.55;
-        square(i);
-      }
+    for (let i = 0; i < grid.blocked.length; i++) {
+      g.fillStyle = grid.blocked[i] ? ORANGE : GRID;
+      g.globalAlpha = grid.blocked[i] ? 0.2 : 0.55;
+      square(i);
     }
-    if ($("show-search").checked) {
-      // squares found first are brightest
-      g.fillStyle = COLORS.accent;
-      for (let n = 0; n < shown; n++) { g.globalAlpha = 0.42 - 0.32 * n / order.length; square(order[n]); }
-    }
+    // searched squares: the ones found first are brightest
+    g.fillStyle = COLORS.accent;
+    for (let n = 0; n < shown; n++) { g.globalAlpha = 0.42 - 0.32 * n / order.length; square(order[n]); }
     g.globalAlpha = 1;
     blocks.forEach(([x0, y0, x1, y1]) => {
       g.fillStyle = "#3a4454"; g.fillRect(x0, y0, x1 - x0, y1 - y0);
       g.strokeStyle = COLORS.muted; g.lineWidth = 1; g.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
     });
-    if ($("show-route").checked && planned.length && shown === order.length) {
+    if (planned.length && shown === order.length) {
       g.fillStyle = GREEN;
       planned.forEach(([x, y]) => g.fillRect(x - 2.5, y - 2.5, 5, 5));
       if (robot.path && robot.path.length) {                // where it is steering right now
@@ -148,7 +144,6 @@
     const from = target || robot;
     send(from.x + 40 * move[0], from.y + 40 * move[1]);
   });
-  ["show-grid", "show-search", "show-route"].forEach((id) => $(id).addEventListener("change", draw));
   $("new-layout").addEventListener("click", () => {
     layout();
     $("plan-text").textContent = "New layout. Send the robot somewhere.";

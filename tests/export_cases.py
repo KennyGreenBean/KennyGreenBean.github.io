@@ -91,7 +91,7 @@ for n in range(24):
     drawn.clear()
     sim = DriveSim(truth, guess, START)
     legs, log = [], []
-    for _ in range(12):
+    for _ in range(110 if n == 0 else 12):      # some long enough to drop old trail points
         leg = [rng.choice([2.0, 2.0, 2.0, 0.0, -2.0]), rng.choice([0.0, 1.0, -1.0]) * float(np.radians(100)),
                rng.uniform(0.008, 0.05), rng.choice([0.0, 0.05, 0.3]),
                [rng.random() < 0.8 for _ in SENSORS],

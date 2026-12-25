@@ -255,6 +255,7 @@
   const SENSE_EVERY = 0.2;       // seconds between sets of landmark readings
   const MIN_RANGE = 0.5;         // ignore closer landmarks (m)
   const TRAIL_STEP = 0.1;        // distance between saved trail points (m)
+  const TRAIL_POINTS = 500;      // points kept per trail (about 50 m)
   const MAP_LIMIT = [9.6, 6.6];  // the robot can't drive past this x, y (m)
 
   class DriveSim {
@@ -321,7 +322,7 @@
       const trail = this.trails[name], end = trail[trail.length - 1];
       if (end && Math.hypot(x - end[0], y - end[1]) < TRAIL_STEP) return;
       trail.push([x, y]);
-      if (trail.length > 2000) trail.shift();    // forget the oldest point
+      if (trail.length > TRAIL_POINTS) trail.shift();    // forget the oldest point
     }
   }
 

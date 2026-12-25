@@ -215,4 +215,4 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 }
 @media (max-width:385px){.menu ul{gap:0 .6rem}.menu a{font-size:.875rem}}
 @media (max-width:350px){.results{font-size:.8rem}}
-@media print{.rise{opacity:1;transform:none}.particles h1{color:inherit}.hero canvas,.follower,
+@media print{.rise{opacity:1;transform:none}.particles h1{color:inherit}.hero canvas,.follower{display:none}}

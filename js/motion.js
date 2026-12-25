@@ -216,7 +216,16 @@
     function wake() {
       if (!frame) { last = performance.now() - 17; frame = requestAnimationFrame(tick); }
     }
-    const go = (e) => { target = { x: e.clientX, y: e.clientY, stop: STOP }; wake(); };
+    const go = (e) => {
+      target = { x: e.clientX, y: e.clientY, stop: STOP };
+      // left behind by scrolling: come back in from the nearest edge, not from far away
+      if (r.y < -50 || r.y > height + 50) {
+        r.y = r.y < 0 ? -50 : height + 50;
+        r.t = Math.atan2(target.y - r.y, target.x - r.x);
+        trail = [];
+      }
+      wake();
+    };
 
     // capture, so nothing on the page can keep these from arriving
     addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") go(e); }, { passive: true, capture: true });
@@ -224,11 +233,10 @@
     addEventListener("scroll", () => {
       const moved = scrollY - lastScroll;
       lastScroll = scrollY;
-      trail.forEach((p) => { p[1] -= moved; });        // the trail stays on the page
-      if (!finePointer) {                              // so does the robot on a phone
-        r.y -= moved;
-        if (target) target.y -= moved;
-      }
+      // robot, trail and destination all belong to the page, so they scroll away with it
+      trail.forEach((p) => { p[1] -= moved; });
+      r.y -= moved;
+      if (target) target.y -= moved;
       wake();
     }, { passive: true });
     addEventListener("resize", () => {
@@ -257,7 +265,7 @@
 
   // ---------- sections rise in as they enter the screen ----------
   function reveals() {
-    const groups = [".about-sim > p", ".vex-intro", ".card", ".next", ".project", ".project figure", ".clips video"];
+    const groups = [".about-sim > p", ".vex-intro", ".card", ".next", ".project", ".project figure", ".clip"];
     const observer = new IntersectionObserver((entries) => {
       entries.filter((e) => e.isIntersecting).forEach((e, n) => {
         e.target.style.transitionDelay = Math.min(n, 4) * 80 + "ms";

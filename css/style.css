@@ -112,7 +112,20 @@ figure{flex:var(--ar) 1 0;min-width:0}
 figure img,video{display:block;width:100%;height:auto;border-radius:6px;background:var(--card)}
 figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:1.4}
 .stakes .row{max-width:620px}
-.clips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
+.clips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.clip{position:relative;overflow:hidden;border-radius:6px}
+.clip.wide{grid-column:1/-1}
+.clip button{position:absolute;inset:0;width:100%;min-height:0;padding:0;background:none;border:0;border-radius:6px}
+.clip button:hover{transform:none}
+.clip button:focus-visible{outline-offset:-4px}
+/* small play mark, bottom left, like a caption; gone while playing */
+.clip button::after{content:"";position:absolute;left:1rem;bottom:1rem;width:15px;height:18px;background:#fff;clip-path:polygon(0 0,100% 50%,0 100%);transition:opacity .25s,transform .25s}
+.clip::after{content:"";position:absolute;inset:auto 0 0;height:5rem;background:linear-gradient(transparent,rgba(10,13,18,.6));pointer-events:none;transition:opacity .25s}
+.clip button{z-index:1}
+.clip button:hover::after{transform:scale(1.25)}
+.clip.playing::after{opacity:0}
+.clip.playing button::after{opacity:0;clip-path:polygon(0 0,33% 0,33% 100%,66% 100%,66% 0,100% 0,100% 100%,0 100%)}
+.clip.playing:hover::after,.clip.playing button:hover::after,.clip.playing button:focus-visible::after{opacity:1}
 .watch{list-style:none;padding:0;margin-top:.25rem}
 .watch a{display:inline-block;padding:.4rem 0;font-weight:600}
 .personal{padding-bottom:clamp(2.5rem,6vw,4.5rem)}
@@ -134,7 +147,11 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
   #map{border-radius:0;border-inline:0}
   .controls,.rsx-body{grid-template-columns:minmax(0,1fr)}
   .frames{max-width:320px}
-  .clips{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+  /* portrait clips swipe sideways, running off the edge of the screen */
+  .clips{display:flex;flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(-1*var(--gap));padding-inline:var(--gap);scroll-padding-inline:var(--gap);gap:.75rem;scrollbar-width:none}
+  .clip{flex:0 0 auto;height:22rem;scroll-snap-align:start}
+  .clip video{height:100%;width:auto}
+  .clip.wide{max-width:none}
   .under .row:last-child,.push .row,.spin .row{flex-direction:column}
   .under .row:last-child figure,.push .row figure,.spin .row figure{flex:none;width:100%}
 }
@@ -157,7 +174,7 @@ figcaption{color:var(--muted);font-size:.9375rem;padding-top:.45rem;line-height:
 .ring.big::before{transform:scale(1.45)}
 .motion button{transition:transform .2s cubic-bezier(.22,1,.36,1),background-color .2s,border-color .2s,color .2s}
 @media (hover:hover){
-  .motion button:not([aria-disabled=true]):hover{transform:translateY(-2px)}
+  .motion button:not([aria-disabled=true],.clip button):hover{transform:translateY(-2px)}
   .motion figure img{transition:transform .35s cubic-bezier(.22,1,.36,1)}
   .motion figure:hover img{transform:translateY(-6px)}
 }

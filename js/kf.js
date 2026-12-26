@@ -1,6 +1,6 @@
 /*
-  ekf.js: simulator maths only. No drawing, no page access.
-  JavaScript port of frames.py, sensors.py, simulate.py, ekf.py, sensors_only.py
+  kf.js: simulator maths only. No drawing, no page access.
+  JavaScript port of frames.py, sensors.py, simulate.py, kf.py, sensors_only.py
   and drive.py from https://github.com/KennyGreenBean/2d-robot-sim
 
   pose    = [x, y, theta]
@@ -100,72 +100,82 @@
   // the IMU's noisy reading of the robot's heading on the map
   const takeHeading = (pose, imuNoise, normal) => wrapAngle(pose[2] + imuNoise * normal());
 
-  // ---------- ekf.py ----------
-  function measurementJacobian(pose, landmark, sensor) {
-    const [x, y, theta] = pose;
-    const c = Math.cos(theta), s = Math.sin(theta);
-    const mx = sensor.x, my = sensor.y;
-    const dsx = -s * mx - c * my, dsy = c * mx - s * my;
-    const dx = landmark[0] - (x + c * mx - s * my);
-    const dy = landmark[1] - (y + s * mx + c * my);
-    const q = dx * dx + dy * dy, d = Math.sqrt(q);
-    return [
-      [-dx / d, -dy / d, -(dx * dsx + dy * dsy) / d],
-      [dy / q, -dx / q, (dy * dsx - dx * dsy) / q - 1],
-    ];
+  // ---------- kf.py ----------
+  // P = 3x3 covariance, how unsure the guess is. The diagonal holds the variances
+  // (std dev squared) of x, y and theta.
+  // which parts of (x, y, theta) a measurement is about: the rows of H in kf.py
+  const POSITION = [0, 1], HEADING = [2];
+
+  // add the movement the wheels reported, and grow P to match
+  function predict(guess, P, distance, turn, wheelNoise) {
+    const variance = wheelNoiseStd(distance, turn, wheelNoise) ** 2;
+    return [move(guess, distance, turn), P.map((row, r) => row.map((v, c) => (r === c ? v + variance : v)))];
   }
 
-  // A normal EKF also tracks how unsure it is and changes its weights to match. This one
-  // doesn't: its trust in the guess never changes, so neither does the balance between
-  // guess and sensors.
-  // TRUST = how far off we assume the guess is, always (x in m, y in m, heading in rad).
-  // Bigger = follow the sensors more, smaller = follow the wheels more.
-  const TRUST = [0.08, 0.08, rad(3)];
-
-  // move the guess by what the wheels reported
-  const predict = (guess, distance, turn) => move(guess, distance, turn);
-
-  // move the guess part of the way towards one measurement
-  // difference = measured - expected, slopes = how the measurement changes with (x, y, theta)
-  // weight on the measurement = trust^2 / (trust^2 + noise^2)
-  function nudge(guess, difference, slopes, noise) {
-    const trust = slopes.map((slope, k) => TRUST[k] ** 2 * slope);
-    const total = trust[0] * slopes[0] + trust[1] * slopes[1] + trust[2] * slopes[2] + noise ** 2;
-    const [x, y, theta] = guess.map((v, k) => v + (trust[k] / total) * difference);
-    return [x, y, wrapAngle(theta)];
+  // inverse of a symmetric 1x1 or 2x2 matrix
+  function invertSmall(S) {
+    if (S.length === 1) return [[1 / S[0][0]]];
+    const [[a, b], [c, d]] = S, det = a * d - b * c;
+    return [[d / det, -b / det], [-c / det, a / det]];
   }
 
-  // nudge the guess with every distance and angle to a landmark
-  function correct(guess, readings, sensors) {
-    for (const [i, j, distance, angle] of readings) {
-      const sensor = sensors[i], landmark = LANDMARKS[j];
-      if (distance !== null) {
-        const expected = expectedReading(guess, landmark, sensor)[0];
-        const slopes = measurementJacobian(guess, landmark, sensor)[0];
-        guess = nudge(guess, distance - expected, slopes, sensor.rangeNoise);
-      }
-      if (angle !== null) {
-        const expected = expectedReading(guess, landmark, sensor)[1];
-        const slopes = measurementJacobian(guess, landmark, sensor)[1];
-        guess = nudge(guess, wrapAngle(angle - expected), slopes, sensor.bearingNoise);
-      }
+  // the Kalman filter correction. z = measurement of those parts, variance = how noisy it is
+  function update(guess, P, z, parts, variance) {
+    let difference = z.map((v, k) => v - guess[parts[k]]);
+    if (parts === HEADING) difference = difference.map(wrapAngle);    // 179 and -179 deg are 2 deg apart
+    const S = parts.map((r, k) => parts.map((c, m) => P[r][c] + (k === m ? variance : 0)));
+    const K = matmul(P.map((row) => parts.map((c) => row[c])), invertSmall(S));
+    const [x, y, theta] = guess.map((v, r) => v + K[r].reduce((sum, gain, k) => sum + gain * difference[k], 0));
+    const shrink = matmul(K, parts.map((r) => P[r]));                 // K H P
+    return [[x, y, wrapAngle(theta)], P.map((row, r) => row.map((v, c) => v - shrink[r][c]))];
+  }
+
+  // roughly how noisy the pose from locateWithoutGuess is: variances of [position, heading]
+  function poseNoise(readings, sensors, imuNoise) {
+    const n = readings.length, seen = readingsInRobotFrame(readings, sensors);
+    // one landmark: distance error along the line of sight, angle error sideways. Use the average
+    const spot = readings.reduce((sum, [i, , d]) =>
+      sum + (sensors[i].rangeNoise ** 2 + (d * sensors[i].bearingNoise) ** 2) / 2, 0) / n;
+    const [mx, my] = middleOf(seen);
+    // the more spread out the landmarks are, the better the heading
+    const heading = countLandmarks(readings) >= 2
+      ? spot / seen.reduce((sum, [x, y]) => sum + (x - mx) ** 2 + (y - my) ** 2, 0)
+      : imuNoise ** 2;
+    // more landmarks average out, but a heading error swings the position around them
+    return [spot / n + (heading * (mx * mx + my * my)) / 2, heading];
+  }
+
+  // update with the pose the landmarks give (if they give one), then the IMU's heading
+  // heading = the IMU's reading, null = no IMU
+  function correct(guess, P, readings, sensors, heading, imuNoise) {
+    const pose = locateWithoutGuess(readings, sensors, heading);
+    if (pose !== null) {
+      const full = fullReadings(readings);
+      const [positionVar, headingVar] = poseNoise(full, sensors, imuNoise);
+      [guess, P] = update(guess, P, pose.slice(0, 2), POSITION, positionVar);
+      // with one landmark, the pose's heading is just the IMU's
+      if (countLandmarks(full) >= 2) [guess, P] = update(guess, P, [pose[2]], HEADING, headingVar);
     }
-    return guess;
+    if (heading !== null) [guess, P] = update(guess, P, [heading], HEADING, imuNoise ** 2);
+    return [guess, P];
   }
-
-  // nudge the guess with the IMU's heading
-  const correctHeading = (guess, heading, imuNoise) =>
-    nudge(guess, wrapAngle(heading - guess[2]), [0, 0, 1], imuNoise);
 
   // ---------- sensors_only.py ----------
+  // readings with both a distance and an angle
+  const fullReadings = (readings) => readings.filter((r) => r[2] !== null && r[3] !== null);
+  const countLandmarks = (readings) => new Set(readings.map((r) => r[1])).size;
+  const middleOf = (points) => [0, 1].map((k) => points.reduce((sum, p) => sum + p[k], 0) / points.length);
+
+  // where each reading says its landmark sits, seen from the robot
+  const readingsInRobotFrame = (readings, sensors) => readings.map(([i, , d, a]) =>
+    transformPoint(makeTransform(sensors[i].x, sensors[i].y, sensors[i].theta),
+      [d * Math.cos(a), d * Math.sin(a)]));
+
   function poseFromReadings(readings, sensors, heading = null) {
     const n = readings.length;
-    const seen = readings.map(([i, , d, a]) =>
-      transformPoint(makeTransform(sensors[i].x, sensors[i].y, sensors[i].theta),
-        [d * Math.cos(a), d * Math.sin(a)]));
+    const seen = readingsInRobotFrame(readings, sensors);
     const onMap = readings.map((r) => LANDMARKS[r[1]]);
-    const mean = (pts) => [0, 1].map((k) => pts.reduce((sum, p) => sum + p[k], 0) / n);
-    const ms = mean(seen), mm = mean(onMap);
+    const ms = middleOf(seen), mm = middleOf(onMap);
     let theta = heading;
     if (theta === null) {
       // the turn that lines up the landmark layout the robot sees with the map
@@ -185,8 +195,7 @@
   // pose straight from the readings, or null if they can't locate the robot
   // heading = the IMU's reading, null = no IMU
   function locateWithoutGuess(allReadings, sensors, heading = null) {
-    const readings = allReadings.filter((r) => r[2] !== null && r[3] !== null);
-    const landmarksSeen = new Set(readings.map((r) => r[1])).size;
+    const readings = fullReadings(allReadings), landmarksSeen = countLandmarks(readings);
     if (landmarksSeen >= 2) return poseFromReadings(readings, sensors);    // these give the heading too
     if (landmarksSeen === 1 && heading !== null) return poseFromReadings(readings, sensors, heading);
     return null;
@@ -198,6 +207,8 @@
   const TRAIL_STEP = 0.1;        // distance between saved trail points (m)
   const TRAIL_POINTS = 500;      // points kept per trail (about 50 m)
   const MAP_LIMIT = [9.6, 6.6];  // the robot can't drive past this x, y (m)
+  // how unsure the KF is of its starting guess: std dev of (x in m, y in m, heading in rad)
+  const START_STD = [0.5, 0.5, rad(15)];
 
   class DriveSim {
     constructor(truth, guess, sensors, normal) {
@@ -205,12 +216,13 @@
       this.sensors = sensors;
       this.normal = normal;
       // name -> estimated pose, or null if it can't tell
-      // wheels only and the EKF start from the same guess, sensors only never gets one
-      this.estimates = { wheels: guess.slice(), sensors: null, ekf: guess.slice() };
+      // wheels only and the KF start from the same guess, sensors only never gets one
+      this.estimates = { wheels: guess.slice(), sensors: null, kf: guess.slice() };
+      this.P = START_STD.map((std, r) => START_STD.map((_, c) => (r === c ? std ** 2 : 0)));
       this.readings = [];
       this.sinceSensed = SENSE_EVERY;    // so the first step takes readings
       this.distance = 0;
-      this.trails = { truth: [], wheels: [], sensors: [], ekf: [] };
+      this.trails = { truth: [], wheels: [], sensors: [], kf: [] };
       this.addToTrails();
     }
 
@@ -229,8 +241,8 @@
       const std = wheelNoiseStd(distance, turn, wheelNoise);
       const wheelDistance = distance + std * this.normal();
       const wheelTurn = turn + std * this.normal();
-      for (const name of ["wheels", "ekf"])
-        this.estimates[name] = predict(this.estimates[name], wheelDistance, wheelTurn);
+      this.estimates.wheels = move(this.estimates.wheels, wheelDistance, wheelTurn);
+      [this.estimates.kf, this.P] = predict(this.estimates.kf, this.P, wheelDistance, wheelTurn, wheelNoise);
 
       this.sinceSensed += dt;
       if (this.sinceSensed >= SENSE_EVERY) {
@@ -243,12 +255,8 @@
     sense(enabled, imuNoise) {
       this.readings = takeReadings(this.truth, this.sensors, this.normal)
         .filter((r) => enabled[r[0]] && (r[2] === null || r[2] > MIN_RANGE));
-      this.estimates.ekf = correct(this.estimates.ekf, this.readings, this.sensors);
-      let heading = null;
-      if (imuNoise !== null) {
-        heading = takeHeading(this.truth, imuNoise, this.normal);
-        this.estimates.ekf = correctHeading(this.estimates.ekf, heading, imuNoise);
-      }
+      const heading = imuNoise === null ? null : takeHeading(this.truth, imuNoise, this.normal);
+      [this.estimates.kf, this.P] = correct(this.estimates.kf, this.P, this.readings, this.sensors, heading, imuNoise);
       this.estimates.sensors = locateWithoutGuess(this.readings, this.sensors, heading);
     }
 
@@ -273,6 +281,16 @@
     return [Math.hypot(pose[0] - truth[0], pose[1] - truth[1]), Math.abs(wrapAngle(pose[2] - truth[2]))];
   }
 
+  // the ellipse that should hold the robot's true position 95% of the time:
+  // [long radius, short radius, angle of the long one], from the x, y part of P
+  function positionEllipse(P) {
+    const CHI2_95 = 5.991;               // chi-square value for 95% with 2 numbers (x and y)
+    const a = P[0][0], b = (P[0][1] + P[1][0]) / 2, d = P[1][1];
+    const middle = (a + d) / 2, spread = Math.hypot((a - d) / 2, b);
+    const radius = (variance) => Math.sqrt(CHI2_95 * Math.max(variance, 0));
+    return [radius(middle + spread), radius(middle - spread), Math.atan2(2 * b, a - d) / 2];
+  }
+
   // seeded standard normal samples. Not NumPy's generator, so seeds don't match Python.
   function makeNormal(seed) {
     let state = Math.imul(seed + 1, 0x9e3779b1) >>> 0;
@@ -286,10 +304,10 @@
     return () => Math.sqrt(-2 * Math.log(1 - uniform())) * Math.cos(2 * Math.PI * uniform());
   }
 
-  root.EKF = {
+  root.KF = {
     rad, deg, wrapAngle, makeTransform, transformPoint,
-    LANDMARKS, TRUE_POSE, IMU_NOISE, TRUST, MAP_LIMIT, defaultSensors,
-    move, expectedReading, takeReadings, measurementJacobian, predict, correct, correctHeading,
-    locateWithoutGuess, DriveSim, poseError, makeNormal,
+    LANDMARKS, TRUE_POSE, IMU_NOISE, START_STD, MAP_LIMIT, defaultSensors,
+    move, expectedReading, takeReadings, predict, poseNoise, correct,
+    locateWithoutGuess, DriveSim, poseError, positionEllipse, makeNormal,
   };
 })(globalThis);

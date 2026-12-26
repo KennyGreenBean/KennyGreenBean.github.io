@@ -4,7 +4,7 @@
   --bg:#10141b; --card:#171d27; --ink:#e9ecf2; --muted:#a0a9b8; --line:#2b3340;
   --accent:#7fabff; --accent-dark:#a9c7ff; --on-accent:#0d1420;
   /* simulator, same roles as the plot in the Python version */
-  --truth:#f3f5f9; --guess:#ff9a5c; --solo:#4fd6a0; --ekf:#6fa2ff; --grid:#232a36;
+  --truth:#f3f5f9; --guess:#ff9a5c; --solo:#4fd6a0; --kf:#6fa2ff; --grid:#232a36;
   --gap:clamp(1.25rem,3vw,2.5rem);
 }
 *{box-sizing:border-box}
@@ -100,7 +100,7 @@ thead th:first-child{color:var(--ink);font-weight:700;font-size:1em;padding-left
   .results{margin-top:-11.8rem;position:relative}
 }
 .key{display:inline-block;width:32px;height:4px;vertical-align:middle;margin-right:.7rem;background:currentColor}
-.key.truth{color:var(--truth)}.key.ekf{color:var(--ekf)}
+.key.truth{color:var(--truth)}.key.kf{color:var(--kf)}
 .key.wheels,.key.sensors{background:repeating-linear-gradient(90deg,currentColor 0 13px,transparent 13px 19px)}
 .key.wheels{color:var(--guess)}.key.sensors{color:var(--solo);height:5px}
 button{font:400 1rem/1 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink);background:#222936;border:0;min-height:44px;padding:.6rem 1rem;cursor:pointer}

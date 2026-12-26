@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Localization Simulator | Kenny Shi</title>
-<meta name="description" content="A live 2D robot localization simulator with an extended Kalman filter.">
+<meta name="description" content="A live 2D robot localization simulator with a Kalman filter.">
 <meta property="og:title" content="Localization Simulator | Kenny Shi">
-<meta property="og:description" content="A live 2D robot localization simulator with an extended Kalman filter.">
+<meta property="og:description" content="A live 2D robot localization simulator with a Kalman filter.">
 <meta name="theme-color" content="#10141b">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/HankenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=3a033293">
+<link rel="stylesheet" href="css/style.css?v=81fcccdb">
 <link rel="expect" href="#end" blocking="render">
 <script src="js/transition.js?v=dc99bd43"></script>
 </head>
@@ -30,7 +30,7 @@
 <canvas aria-hidden="true"></canvas>
 <header class="top wrap">
   <h1>Localization Simulator</h1>
-  <p class="what">I built this to learn how an extended Kalman filter (EKF) works and how it improves the accuracy of localization. It simulates how a robot localizes its position from known landmarks. The EKF combines wheel odometry, which drifts as the robot drives, with noisy sensor readings of those landmarks. The map compares that estimate with using only the wheels or only the sensors.</p>
+  <p class="what">I built this to learn how a Kalman filter (KF) works and how it improves the accuracy of localization. It simulates how a robot localizes its position from known landmarks. The KF combines wheel odometry, which drifts as the robot drives, with noisy sensor readings of those landmarks. The map compares that estimate with using only the wheels or only the sensors.</p>
   <p id="map-help" class="keys">Drive with W A S D or the arrow keys. Click the map to start somewhere else.</p>
 </header>
 </div>
@@ -59,7 +59,7 @@
           <tr><th scope="row"><i class="key truth"></i>true robot</th><td></td><td></td></tr>
           <tr><th scope="row"><i class="key wheels"></i>wheels only</th><td id="wheels-pos"></td><td id="wheels-head"></td></tr>
           <tr><th scope="row"><i class="key sensors"></i>sensors only</th><td id="sensors-pos"></td><td id="sensors-head"></td></tr>
-          <tr><th scope="row"><i class="key ekf"></i>EKF</th><td id="ekf-pos"></td><td id="ekf-head"></td></tr>
+          <tr><th scope="row"><i class="key kf"></i>KF</th><td id="kf-pos"></td><td id="kf-head"></td></tr>
         </tbody>
       </table>
       <p id="problem"></p>
@@ -67,8 +67,8 @@
     </div>
 
     <div class="closeup">
-      <h2>Close-up (1 m squares)</h2>
-      <canvas id="zoom" role="img" aria-label="Close-up of the robot and the three estimates. The table gives the same errors as numbers."></canvas>
+      <h2>Close-up (1 m squares). Shaded blue = KF's 95% position ellipse</h2>
+      <canvas id="zoom" role="img" aria-label="Close-up of the robot, the three estimates and the KF's 95% position ellipse. The table gives the same errors as numbers."></canvas>
     </div>
     </div>
 
@@ -162,8 +162,10 @@
   </div>
 
   <div class="about-sim">
-    <p>As you drive, the EKF repeats two steps. Predict moves its estimate by what the wheels report. Correct uses the landmark and IMU readings to fix it.</p>
-    <p>Turn every sensor off and keep driving to watch the EKF drift. Turn them back on to watch it recover.</p>
+    <p>As you drive, the KF repeats two steps. Predict moves its estimate by what the wheels report, and the KF gets less sure of itself. Correct uses the landmark and IMU readings to fix the estimate, and the KF gets more sure.</p>
+    <p>How sure it is decides how much each reading moves the estimate. The shaded blue ellipse shows it: the robot's true position should be inside 95% of the time.</p>
+    <p>Turn every sensor off and keep driving to watch the KF drift and the ellipse grow. Turn them back on to watch it recover.</p>
+    <p><strong>What I want to improve:</strong> the filter treats heading and position errors as unrelated, but a wrong heading also pushes the position off course. Next, I want it to track that link, then test it with wheel slip and sensor drift.</p>
     <p><a href="https://github.com/KennyGreenBean/2d-robot-sim">Python source on GitHub</a></p>
   </div>
 </section>
@@ -180,8 +182,8 @@
     <li><a href="mailto:kenny.shi@mail.utoronto.ca">kenny.shi@mail.utoronto.ca</a></li>
   </ul>
 </footer>
-<script src="js/ekf.js?v=70fc776e"></script>
-<script src="js/sim.js?v=fd20356d"></script>
+<script src="js/kf.js?v=d1b6d173"></script>
+<script src="js/sim.js?v=e3d75b5d"></script>
 <script src="js/planner.js?v=6a4810dd"></script>
 <script src="js/motion.js?v=da10963b"></script>
 <span id="end" hidden></span>

@@ -1,7 +1,7 @@
-/* sim.js: drawing, driving and controls for the simulator. The maths is in ekf.js. */
+/* sim.js: drawing, driving and controls for the simulator. The maths is in kf.js. */
 (function () {
   "use strict";
-  const E = window.EKF;
+  const E = window.KF;
   const $ = (id) => document.getElementById(id);
   const map = $("map"), zoom = $("zoom");
   const sliders = ["gx", "gy", "gh", "nd", "na", "ni", "nw", "sx", "sy", "sd", "sw", "sr"].map($);
@@ -9,11 +9,11 @@
   const css = getComputedStyle(document.documentElement);
   const color = (name) => css.getPropertyValue("--" + name).trim();
   const INK = color("truth"), MUTED = color("muted"), GRID = color("grid"), CARD = color("card");
-  const COLORS = { truth: INK, wheels: color("guess"), sensors: color("solo"), ekf: color("ekf") };
+  const COLORS = { truth: INK, wheels: color("guess"), sensors: color("solo"), kf: color("kf") };
   // the Python window's line styles: lengths are multiples of the line width
   const DASHED = [3.7, 1.6], DOTTED = [1, 1.65], SOLID = [];
-  const STYLE = { wheels: DASHED, sensors: DASHED, ekf: SOLID };
-  const WIDTH = { wheels: 2, sensors: 3, ekf: 2 };
+  const STYLE = { wheels: DASHED, sensors: DASHED, kf: SOLID };
+  const WIDTH = { wheels: 2, sensors: 3, kf: 2 };
   const AXIS = { left: 26, right: 8, top: 6, bottom: 22 };      // room for the numbers around the map
   const HALF_W = 10, HALF_H = 7;
   const DRIVE_SPEED = 2, TURN_SPEED = E.rad(100);     // m/s, rad/s
@@ -31,7 +31,7 @@
   const value = (id) => Number($(id).value);
 
   function useNoiseSliders() {
-    // both the simulation and the EKF read these
+    // both the simulation and the KF read these
     sensors.forEach((s) => {
       if (s.rangeNoise !== null) s.rangeNoise = value("nd");
       if (s.bearingNoise !== null) s.bearingNoise = E.rad(value("na"));
@@ -136,9 +136,9 @@
     let newSpot = null;
     if (adding) {
       newSpot = wedge(newSensor());
-      g.fillStyle = COLORS.ekf;
+      g.fillStyle = COLORS.kf;
       g.globalAlpha = 0.14; g.fill(); g.globalAlpha = 1;
-      pen(COLORS.ekf, 1.5, DASHED); g.stroke();
+      pen(COLORS.kf, 1.5, DASHED); g.stroke();
     }
 
     // lines to the landmarks each sensor saw, then the landmarks
@@ -156,7 +156,7 @@
 
     // paths. Sensors only is separate fixes, not a path, so it gets dots.
     g.globalAlpha = 0.7;
-    for (const name of ["truth", "wheels", "ekf"]) {
+    for (const name of ["truth", "wheels", "kf"]) {
       pen(COLORS[name], 1.3, STYLE[name] || SOLID);
       g.beginPath();
       trails[name].forEach(([x, y], n) => (n ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
@@ -178,9 +178,17 @@
       line(x, y, x + 0.6 * Math.cos(t), y + 0.6 * Math.sin(t));
     };
     robot(truth, INK, 2);
-    for (const name of ["wheels", "sensors", "ekf"])
+    for (const name of ["wheels", "sensors", "kf"])
       if (estimates[name]) robot(estimates[name], COLORS[name], WIDTH[name], STYLE[name]);
-    if (newSpot) { g.fillStyle = COLORS.ekf; square(...newSpot, 6); }
+
+    // where the KF is 95% sure the robot is. On top: with the sensors on it's smaller than the robots
+    const [long, short, tilt] = E.positionEllipse(sim.P);
+    g.beginPath();
+    g.ellipse(X(estimates.kf[0]), Y(estimates.kf[1]), long * k, short * k, -tilt, 0, 2 * Math.PI);
+    g.fillStyle = COLORS.kf;
+    g.globalAlpha = 0.35; g.fill(); g.globalAlpha = 1;
+    pen(COLORS.kf, 1); g.stroke();
+    if (newSpot) { g.fillStyle = COLORS.kf; square(...newSpot, 6); }
     g.restore();
     g.setLineDash([]);
     g.strokeStyle = color("line"); g.lineWidth = 1;

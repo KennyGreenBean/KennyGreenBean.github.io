@@ -299,9 +299,11 @@
     }
 
     // ---- left alone for a bit, it wanders around the empty parts of the screen ----
-    const BORED = 4000;     // ms without any input before it sets off
+    const BORED = 4000;     // ms after a click or a new page before it sets off
+    const SETTLE = 500;     // ms after scrolling stops before it comes back on screen
     let wanderAt = performance.now() + BORED, wandering = false;
-    // the visitor did something: stop wandering and wait again
+    let settling = 0;       // timer that runs out once scrolling has stopped
+    // the visitor clicked something: stop wandering and wait again
     function awake() {
       wanderAt = performance.now() + BORED;
       if (!wandering) return;
@@ -310,7 +312,7 @@
       r.stale = false; r.path = null;
     }
     function wander() {
-      if (document.hidden || performance.now() < wanderAt || errand || r.path || r.stale) return;
+      if (document.hidden || settling || performance.now() < wanderAt || errand || r.path || r.stale) return;
       if (document.querySelector(".clip.playing")) return;    // don't distract from a video
       findBoxes(); buildGrid();
       const spots = [];
@@ -328,7 +330,16 @@
       wake();
     }
     setInterval(wander, 100);
-    ["scroll", "keydown"].forEach((type) => addEventListener(type, awake, { passive: true }));
+    // scrolling doesn't interrupt it, but if that left it or its destination off screen, pick a new trip
+    function settled() {
+      settling = 0;
+      if (errand) return;
+      const seen = (y) => y - scrollY > RADIUS && y - scrollY < height - RADIUS;
+      if (seen(r.y) && !(wandering && r.path && !seen(pointer.y))) return;
+      r.halt(); r.stale = false;
+      wanderAt = 0;
+      wander();
+    }
 
     // ---- clicking something sends the robot over to open it ----
     const ring = (x, y, size, time, wait = 0) => rings.push({ x, y, size, time, at: performance.now() + wait });
@@ -408,8 +419,13 @@
       awake(); draw();
     });
 
-    // scrolling leaves the robot behind on its part of the page
-    addEventListener("scroll", () => { if (!errand) r.stale = false; wake(); }, { passive: true });
+    // scrolling leaves the robot behind on its part of the page, until the scrolling stops
+    addEventListener("scroll", () => {
+      if (!errand && !wandering) r.stale = false;
+      clearTimeout(settling);
+      settling = setTimeout(settled, SETTLE);
+      wake();
+    }, { passive: true });
 
     function size() {
       const ratio = window.devicePixelRatio || 1;

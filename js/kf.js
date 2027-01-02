@@ -43,12 +43,13 @@
   }
 
   // ---------- sensors.py ----------
+  // noise = measured from a real robot's camera, see real_data.py
   function defaultSensors() {
     return [
       { name: "front", x: 0.4, y: 0.15, theta: 0,
-        rangeNoise: 0.2, bearingNoise: rad(3), maxRange: 6, fov: rad(90) },
+        rangeNoise: 0.15, bearingNoise: rad(2.6), maxRange: 6, fov: rad(90) },
       { name: "rear", x: -0.3, y: 0, theta: rad(180),
-        rangeNoise: 0.2, bearingNoise: rad(3), maxRange: 6, fov: rad(90) },
+        rangeNoise: 0.15, bearingNoise: rad(2.6), maxRange: 6, fov: rad(90) },
     ];
   }
 
